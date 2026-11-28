@@ -20,7 +20,7 @@ extern int ft_sampler_create(struct sampler_s **self, const char *path) {
 
     /* create 'sampler's 'id' */
     glCreateTextures(GL_TEXTURE_2D, 1, &sampler->id);
-    glTextureParameteri(sampler->id, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTextureParameteri(sampler->id, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_LINEAR);
     glTextureParameteri(sampler->id, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTextureParameteri(sampler->id, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTextureParameteri(sampler->id, GL_TEXTURE_WRAP_T, GL_REPEAT);

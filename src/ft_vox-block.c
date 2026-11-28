@@ -32,6 +32,10 @@ extern int ft_blocks_create(void) {
     extern int ft_block_gravel();
     ft_block_gravel();
 
+    /* create : 'FT_BLOCK_GLASS' */
+    extern int ft_block_glass();
+    ft_block_glass();
+
     /* create : 'FT_BLOCK_WATER' */
     extern int ft_block_water();
     ft_block_water();

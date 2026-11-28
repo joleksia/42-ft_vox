@@ -470,6 +470,8 @@ enum block_e {
     FT_BLOCK_SAND,
     
     FT_BLOCK_GRAVEL,
+    
+    FT_BLOCK_GLASS,
 
     FT_BLOCK_WATER,
 
@@ -500,15 +502,15 @@ extern int ft_blocks_create(void);
 /* ft_vox-chunk.c */
 
 # if !defined (FT_CHUNK_SIZE_X)
-#  define FT_CHUNK_SIZE_X 32 /* chunk X-axis size in blocks */
+#  define FT_CHUNK_SIZE_X 16 /* chunk X-axis size in blocks */
 # endif
 # 
 # if !defined (FT_CHUNK_SIZE_Y)
-#  define FT_CHUNK_SIZE_Y 32 /* chunk Y-axis size in blocks */
+#  define FT_CHUNK_SIZE_Y 16 /* chunk Y-axis size in blocks */
 # endif
 # 
 # if !defined (FT_CHUNK_SIZE_Z)
-#  define FT_CHUNK_SIZE_Z 32 /* chunk Z-axis size in blocks */
+#  define FT_CHUNK_SIZE_Z 16 /* chunk Z-axis size in blocks */
 # endif
 #
 # define FT_CHUNK_SIZE (FT_CHUNK_SIZE_X * \

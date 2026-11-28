@@ -52,6 +52,7 @@ SRCS += $(MK_ROOT)src/blocks/ft_vox-air.c		\
 		$(MK_ROOT)src/blocks/ft_vox-dirt.c		\
 		$(MK_ROOT)src/blocks/ft_vox-sand.c		\
 		$(MK_ROOT)src/blocks/ft_vox-gravel.c	\
+		$(MK_ROOT)src/blocks/ft_vox-glass.c		\
 		$(MK_ROOT)src/blocks/ft_vox-water.c		\
 
 # ========

@@ -2,7 +2,7 @@
 
 /* static API */
 
-static u32 __ft_vertex(u8, u8, u8, u8, u8, u8);
+static u32 __ft_vertex(u8, u8, u8, u8, u8, u8, u8);
 
 static int __ft_face_cube(u32, int, int, int, int, u32 *, u32 *, u32);
 
@@ -359,88 +359,94 @@ extern int ft_chunk_mesh_upload(struct chunk_s *self) {
 
 /* static API */
 
-static u32 __ft_vertex(u8 x, u8 y, u8 z, u8 tex_index, u8 tex_corner, u8 face) {
+static u32 __ft_vertex(u8 x, u8 y, u8 z, u8 b, u8 f, u8 u, u8 v) {
     /* 'vertex' : 32-bit GPU-verticy representation of a single block:
-     *  - position (18-bit)
-     *  - texture index (8-bit)
-     *  - texture corner (2-bit)
-     *  - face (3-bit)
+     *  - 'x' (position) : 4-bit, 0-offset
+     *  - 'y' (position) : 4-bit, 4-offset
+     *  - 'z' (position) : 4-bit, 8-offset
+     *  - 'b' (block corner) : 4-bit, 12-offset
+     *  - 'f' (face index) : 4-bit, 16-offset 
+     *  - 'u' (texcoord) : 4-bit, 20-offset
+     *  - 'v' (texcoord) : 4-bit, 24-offset
      * */
-    u32 vertex = 0;
-
-    /* pack : position (18-bit) */
-    vertex |= (x & 0x3fu) <<  0|
-              (y & 0x3fu) <<  6|
-              (z & 0x3fu) << 12;
-
-    /* pack : tex-index (8-bit) */
-    vertex |= (tex_index & 0xffu) << 18;
-
-    /* pack : 'tex-corner' (2-bit) */
-    vertex |= (tex_corner & 0x3u) << 26;
-
-    /* pack : 'face' (4-bit) */
-    vertex |= (face & 0xfu) << 28;
+    u32 vertex = (x & 0xfu) <<  0|
+                 (y & 0xfu) <<  4|
+                 (z & 0xfu) <<  8|
+                 (b & 0xfu) << 12|
+                 (f & 0xfu) << 16|
+                 (u & 0xfu) << 20|
+                 (v & 0xfu) << 24;
 
     /* return 'vertex' */
     return (vertex);
 }
 
 
-static int __ft_face_cube(u32 id, int face, int x, int y, int z, u32 *v, u32 *i, u32 off) {
+static int __ft_face_cube(u32 id, int f, int x, int y, int z, u32 *v, u32 *i, u32 off) {
     /* get 'block' */
     struct block_s block = BLOCKS[id];
 
     /* get 'texcoord' */
     vec2 texcoord = { 0 };
-    if (block.texcoord) { block.texcoord(&block, &texcoord, face); }
+    if (block.texcoord) {
+        block.texcoord(&block, &texcoord, f);
+    }
 
-    /* get 'tex_index' */
-    u8 tex_index = texcoord.y * 16.0 + texcoord.x;
-
-    /* vertices... */
+    /* vertices:
+     *
+     *     2------3
+     *    /|     /|
+     *   / |    / |
+     *  6------7  |
+     *  |  0---|--1
+     *  | /    | /
+     *  |/     |/
+     *  4------5
+     *
+     * - 'NORTH' : 0, 1, 2, 3
+     * - 'SOUTH' : 4, 5, 6, 7
+     * - 'WEST'  : 0, 4, 2, 6
+     * - 'EAST'  : 5, 1, 7, 3
+     * - 'DOWN'  : 0, 1, 5, 4
+     * - 'TOP'   : 6, 7, 2, 3
+     * */
     if (!v) { return (0); }
-    switch (face) {
+    switch (f) {
         case (FT_FACE_NORTH): {
-            v[0] = __ft_vertex(x + 1, y,     z,     tex_index, 0, face);
-            v[1] = __ft_vertex(x,     y,     z,     tex_index, 2, face);
-            v[2] = __ft_vertex(x,     y + 1, z,     tex_index, 3, face);
-            v[3] = __ft_vertex(x + 1, y + 1, z,     tex_index, 1, face);
+            v[0] = __ft_vertex(x, y, z, 1, f, texcoord.x, texcoord.y);
+            v[1] = __ft_vertex(x, y, z, 0, f, texcoord.x, texcoord.y);
+            v[2] = __ft_vertex(x, y, z, 3, f, texcoord.x, texcoord.y);
+            v[3] = __ft_vertex(x, y, z, 2, f, texcoord.x, texcoord.y);
         } break;
-
         case (FT_FACE_SOUTH): {
-            v[0] = __ft_vertex(x,     y,     z + 1, tex_index, 0, face);
-            v[1] = __ft_vertex(x + 1, y,     z + 1, tex_index, 2, face);
-            v[2] = __ft_vertex(x + 1, y + 1, z + 1, tex_index, 3, face);
-            v[3] = __ft_vertex(x,     y + 1, z + 1, tex_index, 1, face);
+            v[0] = __ft_vertex(x, y, z, 4, f, texcoord.x, texcoord.y);
+            v[1] = __ft_vertex(x, y, z, 5, f, texcoord.x, texcoord.y);
+            v[2] = __ft_vertex(x, y, z, 6, f, texcoord.x, texcoord.y);
+            v[3] = __ft_vertex(x, y, z, 7, f, texcoord.x, texcoord.y);
         } break;
-
         case (FT_FACE_WEST): {
-            v[0] = __ft_vertex(x,     y,     z,     tex_index, 0, face);
-            v[1] = __ft_vertex(x,     y,     z + 1, tex_index, 2, face);
-            v[2] = __ft_vertex(x,     y + 1, z + 1, tex_index, 3, face);
-            v[3] = __ft_vertex(x,     y + 1, z,     tex_index, 1, face);
+            v[0] = __ft_vertex(x, y, z, 0, f, texcoord.x, texcoord.y);
+            v[1] = __ft_vertex(x, y, z, 4, f, texcoord.x, texcoord.y);
+            v[2] = __ft_vertex(x, y, z, 2, f, texcoord.x, texcoord.y);
+            v[3] = __ft_vertex(x, y, z, 6, f, texcoord.x, texcoord.y);
         } break;
-
         case (FT_FACE_EAST): {
-            v[0] = __ft_vertex(x + 1, y,     z + 1, tex_index, 0, face);
-            v[1] = __ft_vertex(x + 1, y,     z,     tex_index, 2, face);
-            v[2] = __ft_vertex(x + 1, y + 1, z,     tex_index, 3, face);
-            v[3] = __ft_vertex(x + 1, y + 1, z + 1, tex_index, 1, face);
+            v[0] = __ft_vertex(x, y, z, 5, f, texcoord.x, texcoord.y);
+            v[1] = __ft_vertex(x, y, z, 1, f, texcoord.x, texcoord.y);
+            v[2] = __ft_vertex(x, y, z, 7, f, texcoord.x, texcoord.y);
+            v[3] = __ft_vertex(x, y, z, 3, f, texcoord.x, texcoord.y);
         } break;
-
         case (FT_FACE_DOWN): {
-            v[0] = __ft_vertex(x,     y,     z,     tex_index, 0, face);
-            v[1] = __ft_vertex(x + 1, y,     z,     tex_index, 2, face);
-            v[2] = __ft_vertex(x + 1, y,     z + 1, tex_index, 3, face);
-            v[3] = __ft_vertex(x,     y,     z + 1, tex_index, 1, face);
+            v[0] = __ft_vertex(x, y, z, 0, f, texcoord.x, texcoord.y);
+            v[1] = __ft_vertex(x, y, z, 1, f, texcoord.x, texcoord.y);
+            v[2] = __ft_vertex(x, y, z, 4, f, texcoord.x, texcoord.y);
+            v[3] = __ft_vertex(x, y, z, 5, f, texcoord.x, texcoord.y);
         } break;
-
         case (FT_FACE_TOP): {
-            v[0] = __ft_vertex(x,     y + 1, z + 1, tex_index, 0, face);
-            v[1] = __ft_vertex(x + 1, y + 1, z + 1, tex_index, 2, face);
-            v[2] = __ft_vertex(x + 1, y + 1, z,     tex_index, 3, face);
-            v[3] = __ft_vertex(x,     y + 1, z,     tex_index, 1, face);
+            v[0] = __ft_vertex(x, y, z, 6, f, texcoord.x, texcoord.y);
+            v[1] = __ft_vertex(x, y, z, 7, f, texcoord.x, texcoord.y);
+            v[2] = __ft_vertex(x, y, z, 2, f, texcoord.x, texcoord.y);
+            v[3] = __ft_vertex(x, y, z, 3, f, texcoord.x, texcoord.y);
         } break;
     }
 
@@ -449,9 +455,9 @@ static int __ft_face_cube(u32 id, int face, int x, int y, int z, u32 *v, u32 *i,
     i[0] = off + 0;
     i[1] = off + 1;
     i[2] = off + 2;
-    i[3] = off + 0;
+    i[3] = off + 3;
     i[4] = off + 2;
-    i[5] = off + 3;
+    i[5] = off + 1;
 
     /* success */
     return (1);
