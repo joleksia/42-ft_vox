@@ -1,5 +1,15 @@
 #include "ft_vox.h"
 
+/* static API */
+
+static int __ft_world_load_chunks(struct world_s *);
+
+static int __ft_world_cmp_btf(const void *, const void *, void *);
+
+static int __ft_world_cmp_ftb(const void *, const void *, void *);
+
+static int __ft_world_order(struct world_s *, int (*)(const void *, const void *, void *));
+
 /* public API */
 
 /* basic func. */
@@ -10,7 +20,6 @@ extern int ft_world_create(struct world_s **self, const int seed) {
 
     /* alloc. 'world' */
     struct world_s *world = (struct world_s *) calloc(1, sizeof(struct world_s));
-    if (!world) { return (0); }
 
     /* alloc. 'ecs' */
     if (!ft_ecs_create(&world->ecs, world)) { ft_world_delete(world); return (0); }
@@ -19,12 +28,12 @@ extern int ft_world_create(struct world_s **self, const int seed) {
     if (!ft_thpool_create(&world->pool)) { ft_world_delete(world); return (0); }
 
     /* alloc. 'chunks' */
-    world->chunks = (struct chunk_s **) calloc(FT_RENDER_DIAMETER, sizeof(struct chunk_s *)); 
-    if (!world->chunks) { ft_world_delete(world); return (0); }
-
-    /* alloc. 'deleted' */
-    world->delete = (struct chunk_s **) calloc(FT_RENDER_DIAMETER, sizeof(struct chunk_s *)); 
-    if (!world->delete) { ft_world_delete(world); return (0); }
+    int size = FT_RENDER_DIAMETER.x *
+               FT_RENDER_DIAMETER.y *
+               FT_RENDER_DIAMETER.z;
+    world->chunks = (struct chunk_s **) calloc(size, sizeof(struct chunk_s *)); 
+    world->delete = (struct chunk_s **) calloc(size, sizeof(struct chunk_s *));
+    world->order  = (int *) calloc(size, sizeof(int));
 
     /* store 'seed' */
     world->seed = seed;
@@ -50,13 +59,17 @@ extern int ft_world_delete(struct world_s *self) {
     struct
     ecs_s *ecs = self->ecs;
     if (ecs) { ft_ecs_delete(ecs); }
+        
+    int size = FT_RENDER_DIAMETER.x *
+               FT_RENDER_DIAMETER.y *
+               FT_RENDER_DIAMETER.z;
    
     /* release 'chunks' */
     struct
     chunk_s **chunks = self->chunks;
     if (chunks) {
         /* iterate on every 'chunk' */
-        for (int i = 0; i < FT_RENDER_DIAMETER; i++) {
+        for (int i = 0; i < size; i++) {
             /* get 'x', 'y' and 'z' */
             int x = 0,
                 y = 0,
@@ -78,7 +91,7 @@ extern int ft_world_delete(struct world_s *self) {
     chunk_s **delete = self->delete;
     if (delete) {
         /* iterate on every 'delete' */
-        for (int i = 0; i < FT_RENDER_DIAMETER; i++) {
+        for (int i = 0; i < size; i++) {
             /* release 'chunk' */
             struct chunk_s *chunk = delete[i];
             if (chunk) {
@@ -87,6 +100,12 @@ extern int ft_world_delete(struct world_s *self) {
         }
 
         free(delete);
+    }
+
+    /* release 'order' */
+    int *order = self->order;
+    if (order) {
+        free(order);
     }
 
     /* release 'self' */
@@ -109,9 +128,13 @@ extern int ft_world_update(struct world_s *self) {
     }
     
     /* iterate on every 'chunk' */
-    for (int i = 0; i < FT_RENDER_DIAMETER; i++) {
+    int size = FT_RENDER_DIAMETER.x *
+               FT_RENDER_DIAMETER.y *
+               FT_RENDER_DIAMETER.z;
+    __ft_world_order(self, __ft_world_cmp_ftb);
+    for (int i = 0; i < size; i++) {
         struct
-        chunk_s *chunk = self->chunks[i];
+        chunk_s *chunk = self->chunks[self->order[i]];
         if (!chunk) { continue; }
 
         ft_chunk_update(chunk);
@@ -132,13 +155,28 @@ extern int ft_world_render(struct world_s *self) {
         ft_ecs_render(ecs);
     }
 
-    /* iterate on every 'chunk' */
-    for (int i = 0; i < FT_RENDER_DIAMETER; i++) {
+    /* render : 'trans' / 'solid' */
+    int size = FT_RENDER_DIAMETER.x *
+               FT_RENDER_DIAMETER.y *
+               FT_RENDER_DIAMETER.z;
+    __ft_world_order(self, __ft_world_cmp_ftb);
+    for (int i = 0; i < size; i++) {
         struct
-        chunk_s *chunk = self->chunks[i];
+        chunk_s *chunk = self->chunks[self->order[i]];
         if (!chunk) { continue; }
 
-        ft_chunk_render(chunk);
+        ft_chunk_render(chunk, FT_BLOCK_TYPE_TRANS);
+        ft_chunk_render(chunk, FT_BLOCK_TYPE_SOLID);
+    }
+    
+    /* render : 'water' */
+    __ft_world_order(self, __ft_world_cmp_btf);
+    for (int i = 0; i < size; i++) {
+        struct
+        chunk_s *chunk = self->chunks[self->order[i]];
+        if (!chunk) { continue; }
+
+        ft_chunk_render(chunk, FT_BLOCK_TYPE_WATER);
     }
 
     /* success */
@@ -158,9 +196,9 @@ extern int ft_world_get(struct world_s *self, int cx, int cy, int cz, struct chu
     cz -= origin.z;
     
     /* check if 'chunk' is out-of-bounds */
-    if ((u32) cx >= FT_RENDER_DIAMETER_X ||
-        (u32) cy >= FT_RENDER_DIAMETER_Y ||
-        (u32) cz >= FT_RENDER_DIAMETER_Z
+    if ((u32) cx >= (u32) FT_RENDER_DIAMETER.x ||
+        (u32) cy >= (u32) FT_RENDER_DIAMETER.y ||
+        (u32) cz >= (u32) FT_RENDER_DIAMETER.z
     ) {
         *result = 0; return (0);
     }
@@ -201,14 +239,14 @@ extern int ft_world_center(struct world_s *self, const ivec3 block) {
     if (!self) { return (0); }
 
     /* new 'center' chunk? */
-    ivec3 center = alg_ivec3(block.x / FT_CHUNK_SIZE_X,
-                             block.y / FT_CHUNK_SIZE_Y,
-                             block.z / FT_CHUNK_SIZE_Z);
+    ivec3 center = alg_ivec3(block.x / FT_CHUNK_SIZE.x,
+                             block.y / FT_CHUNK_SIZE.y,
+                             block.z / FT_CHUNK_SIZE.z);
 
     /* left-down 'origin' of 'center' */
-    ivec3 origin = alg_ivec3(center.x - FT_RENDER_DISTANCE_X,
-                             center.y - FT_RENDER_DISTANCE_Y,
-                             center.z - FT_RENDER_DISTANCE_Z);
+    ivec3 origin = alg_ivec3(center.x - FT_RENDER_DISTANCE.x,
+                             center.y - FT_RENDER_DISTANCE.y,
+                             center.z - FT_RENDER_DISTANCE.z);
 
     /* check if 'origin' changed */
     if (alg_ivec3eq(origin, self->origin)) {
@@ -216,20 +254,21 @@ extern int ft_world_center(struct world_s *self, const ivec3 block) {
         return (1);
     }
 
-    /* 'tmp' chunks, 'self->chunks' back-up */
-    struct
-    chunk_s **tmp = (struct chunk_s **) calloc(FT_RENDER_DIAMETER, sizeof(struct chunk_s *));
-    if (!tmp) { return (0); }
-
-    memcpy(tmp, self->chunks, FT_RENDER_DIAMETER * sizeof(struct chunk_s *));
-    memset(self->chunks, 0, FT_RENDER_DIAMETER * sizeof(struct chunk_s *));
-
     /* re-center 'self' */
     self->center = center;
     self->origin = origin;
 
+    /* 'tmp' chunks, 'self->chunks' back-up */
+    int size = FT_RENDER_DIAMETER.x *
+               FT_RENDER_DIAMETER.y *
+               FT_RENDER_DIAMETER.z;
+    struct
+    chunk_s **tmp = (struct chunk_s **) calloc(size, sizeof(struct chunk_s *));
+    memcpy(tmp, self->chunks, size * sizeof(struct chunk_s *));
+    memset(self->chunks, 0, size * sizeof(struct chunk_s *));
+
     /* pass 1.: check out-of-bounds */
-    for (int i = 0; i < FT_RENDER_DIAMETER; i++) {
+    for (int i = 0; i < size; i++) {
         /* get 'chunk' from 'tmp' */
         struct
         chunk_s *chunk = tmp[i];
@@ -243,7 +282,7 @@ extern int ft_world_center(struct world_s *self, const ivec3 block) {
         /* case : 'chunk' out-of-bounds */
         if (ft_world_out_of_bounds(self, cx, cy, cz)) {
             /* add 'chunk' to 'delete' array */
-            for (int j = 0; j < FT_RENDER_DIAMETER; j++) {
+            for (int j = 0; j < size; j++) {
                 if (!self->delete[j]) {
                     SDL_AtomicSet(&chunk->atoms.delete, 1);
                     self->delete[j] = chunk;
@@ -259,34 +298,11 @@ extern int ft_world_center(struct world_s *self, const ivec3 block) {
         }
     }
 
-    /* TODO: maybe sort chunks back-to-front or front-to-back? */
-
-    /* pass 2.: create empty chunks */
-    for (int i = 0; i < FT_RENDER_DIAMETER; i++) {
-        /* get 'chunk' from 'chunks' */
-        struct
-        chunk_s *chunk = self->chunks[i];
-        if (chunk) { continue; }
-        
-        /* get 'x', 'y' and 'z' */
-        int x = 0,
-            y = 0,
-            z = 0;
-        FT_WORLD_1D_3D(i, x, y, z);
-        ft_chunk_create(&chunk, self, x + origin.x,
-                                      y + origin.y,
-                                      z + origin.z);
-        ft_chunk_alloc(chunk);
-
-        /* store 'chunk' in 'self->loaded' */
-        self->chunks[FT_WORLD_3D_1D(x, y, z)] = chunk;
-    }
-
     /* release 'tmp' */
     free(tmp);
 
-    /* success */
-    return (1);
+    /* load 'null' chunks */
+    return (__ft_world_load_chunks(self));
 }
 
 
@@ -299,7 +315,10 @@ extern int ft_world_flush_delete(struct world_s *self) {
     chunk_s **delete = self->delete;
     if (!delete) { return (0); }
 
-    for (int i = 0; i < FT_RENDER_DIAMETER; i++) {
+    int size = FT_RENDER_DIAMETER.x *
+               FT_RENDER_DIAMETER.y *
+               FT_RENDER_DIAMETER.z;
+    for (int i = 0; i < size; i++) {
         /* get 'chunk' */
         struct
         chunk_s *chunk = delete[i];
@@ -329,10 +348,111 @@ extern int ft_world_out_of_bounds(struct world_s *self, int cx, int cy, int cz) 
     cx -= self->origin.x;
     cy -= self->origin.y;
     cz -= self->origin.z;
-    int status = (u32) cx >= FT_RENDER_DIAMETER_X ||
-                 (u32) cy >= FT_RENDER_DIAMETER_Y ||
-                 (u32) cz >= FT_RENDER_DIAMETER_Z;
+    int status = (u32) cx >= (u32) FT_RENDER_DIAMETER.x ||
+                 (u32) cy >= (u32) FT_RENDER_DIAMETER.y ||
+                 (u32) cz >= (u32) FT_RENDER_DIAMETER.z;
 
     /* return 'status' */
     return (status);
+}
+
+/* static API */
+
+static int __ft_world_load_chunks(struct world_s *self) {
+    /* null-check */
+    if (!self) { return (0); }
+
+    /* iterate on 'chunk' front-to-back */
+    int size = FT_RENDER_DIAMETER.x *
+               FT_RENDER_DIAMETER.y *
+               FT_RENDER_DIAMETER.z;
+    for (int i = 0; i < size; i++) {
+        /* get 'chunk' from 'chunks' */
+        struct
+        chunk_s *chunk = self->chunks[i];
+        if (chunk) { continue; }
+        
+        /* get 'x', 'y' and 'z' */
+        int x = 0,
+            y = 0,
+            z = 0;
+        FT_WORLD_1D_3D(i, x, y, z);
+        ft_chunk_create(&chunk, self, x + self->origin.x,
+                                      y + self->origin.y,
+                                      z + self->origin.z);
+        ft_chunk_alloc(chunk);
+
+        /* store 'chunk' in 'self->loaded' */
+        self->chunks[FT_WORLD_3D_1D(x, y, z)] = chunk;
+    }
+
+    /* sort 'order' back-to-front */
+    __ft_world_order(self, __ft_world_cmp_ftb);
+
+    /* success */
+    return (1);
+}
+
+
+static int __ft_world_cmp_btf(const void *a, const void *b, void *c) {
+    /* get 'world' */
+    struct
+    world_s *world = (struct world_s *) c;
+    if (!world) { return (0); }
+
+    /* get 'chunk's */
+    struct
+    chunk_s *ca = world->chunks[*(int *) a],
+            *cb = world->chunks[*(int *) b];
+    if (!ca) { return (0); }
+    if (!cb) { return (0); }
+
+    float da = alg_ivec3distsq(world->center, ca->origin);
+    float db = alg_ivec3distsq(world->center, cb->origin);
+    if (da > db) { return (-1); }
+    if (da < db) { return (1); }
+    return (0);
+}
+
+
+static int __ft_world_cmp_ftb(const void *a, const void *b, void *c) {
+    /* get 'world' */
+    struct
+    world_s *world = (struct world_s *) c;
+    if (!world) { return (0); }
+
+    /* get 'chunk's */
+    struct
+    chunk_s *ca = world->chunks[*(int *) a],
+            *cb = world->chunks[*(int *) b];
+    if (!ca) { return (0); }
+    if (!cb) { return (0); }
+
+    float da = alg_ivec3distsq(world->center, ca->origin);
+    float db = alg_ivec3distsq(world->center, cb->origin);
+    if (da < db) { return (-1); }
+    if (da > db) { return (1); }
+    return (0);
+}
+
+
+static int __ft_world_order(struct world_s *self, int (*sort)(const void *, const void *, void *)) {
+    /* null-check */
+    if (!self) { return (0); }
+    if (!sort) { return (0); }
+
+    /* iterate on every 'chunks' */
+    int size = FT_RENDER_DIAMETER.x *
+               FT_RENDER_DIAMETER.y *
+               FT_RENDER_DIAMETER.z;
+    for (int i = 0; i < size; i++) {
+        /* insert 'i' */ 
+        self->order[i] = i;
+    }
+
+    /* use 'qsort' to sort 'order' */
+    qsort_r(self->order, size, sizeof(int), sort, self);
+
+    /* success */
+    return (1);
 }

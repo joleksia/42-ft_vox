@@ -40,14 +40,12 @@ static int __ft_worldgen_gen_volume(struct world_s *world, struct chunk_s *chunk
     if (!world) { return (0); }
     if (!chunk) { return (0); }
 
-    /* 'noise' buffer */
-    f32 noise[FT_UPSAMPLE_X * FT_UPSAMPLE_Z] = { 0 };
-
     /* generate 'noise' */
-    for (int i = 0; i < FT_UPSAMPLE_X * FT_UPSAMPLE_Z; i++) {
+    f32 *noise = (f32 *) calloc(FT_UPSAMPLE.x * FT_UPSAMPLE.y, sizeof(f32));
+    for (int i = 0; i < FT_UPSAMPLE.x * FT_UPSAMPLE.y; i++) {
         /* get 'x' and 'z' indices */
-        int nx = i % FT_UPSAMPLE_X,
-            nz = i / FT_UPSAMPLE_X;
+        int nx = i % FT_UPSAMPLE.x,
+            nz = i / FT_UPSAMPLE.x;
         
         /* get 'volume' */
         f32 volume = fbm2d((chunk->offset.x + nx * FT_UPSAMPLE_STEP) * 0.01,
@@ -55,14 +53,14 @@ static int __ft_worldgen_gen_volume(struct world_s *world, struct chunk_s *chunk
                            2.0, 0.5, 8, world->seed);
 
         /* return 'volume' */
-        noise[nz * FT_UPSAMPLE_X + nx] = volume;
+        noise[nz * FT_UPSAMPLE.x + nx] = volume;
     }
     
     /* generate interpolated 'volume' */
-    for (int i = 0; i < FT_CHUNK_SIZE_X * FT_CHUNK_SIZE_Z; i++) {
+    for (int i = 0; i < FT_CHUNK_SIZE.x * FT_CHUNK_SIZE.z; i++) {
         /* get 'x' and 'z' indices */
-        int x = i % FT_CHUNK_SIZE_X,
-            z = i / FT_CHUNK_SIZE_X;
+        int x = i % FT_CHUNK_SIZE.x,
+            z = i / FT_CHUNK_SIZE.x;
 
         /* get 'noise's 'x' and 'z' */
         int nx = x / FT_UPSAMPLE_STEP,
@@ -73,15 +71,16 @@ static int __ft_worldgen_gen_volume(struct world_s *world, struct chunk_s *chunk
             t2 = (z % FT_UPSAMPLE_STEP) / (f32) FT_UPSAMPLE_STEP;
 
         /* get values for lerp */
-        f32 a = noise[(nz)     * FT_UPSAMPLE_X + (nx)],
-            b = noise[(nz)     * FT_UPSAMPLE_X + (nx + 1)],
-            c = noise[(nz + 1) * FT_UPSAMPLE_X + (nx)],
-            d = noise[(nz + 1) * FT_UPSAMPLE_X + (nx + 1)];
+        f32 a = noise[(nz)     * FT_UPSAMPLE.x + (nx)],
+            b = noise[(nz)     * FT_UPSAMPLE.x + (nx + 1)],
+            c = noise[(nz + 1) * FT_UPSAMPLE.x + (nx)],
+            d = noise[(nz + 1) * FT_UPSAMPLE.x + (nx + 1)];
 
         /* return 'volume' */
-        chunk->volume[z * FT_CHUNK_SIZE_X + x] = alg_lerp(alg_lerp(a, b, t1),
+        chunk->volume[z * FT_CHUNK_SIZE.x + x] = alg_lerp(alg_lerp(a, b, t1),
                                                           alg_lerp(c, d, t1), t2) * 64;
     }
+    free(noise);
 
     /* success */
     return (1);
@@ -94,16 +93,16 @@ static int __ft_worldgen_gen_stone(struct world_s *world, struct chunk_s *chunk)
     if (!chunk) { return (0); }
     
     /* iterate on X-axis and Z-axis of the 'chunk' */
-    for (int i = 0; i < FT_CHUNK_SIZE_X * FT_CHUNK_SIZE_Z; i++) {
+    for (int i = 0; i < FT_CHUNK_SIZE.x * FT_CHUNK_SIZE.z; i++) {
         /* get 'x' and 'z' indices */
-        int x = i % FT_CHUNK_SIZE_X,
-            z = i / FT_CHUNK_SIZE_X;
+        int x = i % FT_CHUNK_SIZE.x,
+            z = i / FT_CHUNK_SIZE.x;
 
         /* get 'volume' */
         int volume = chunk->volume[i];
         
         /* iterate on Y-axis of the 'chunk' */
-        for (int y = 0; y < FT_CHUNK_SIZE_Y; y++) {
+        for (int y = 0; y < FT_CHUNK_SIZE.y; y++) {
             /* 'y' offset by 'cy' */
             int yoff = chunk->offset.y + y;
 
@@ -133,16 +132,16 @@ static int __ft_worldgen_gen_ocean(struct world_s *world, struct chunk_s *chunk)
     if (chunk->offset.y >= 0) { return (1); }
     
     /* iterate on X-axis and Z-axis of the 'chunk' */
-    for (int i = 0; i < FT_CHUNK_SIZE_X * FT_CHUNK_SIZE_Z; i++) {
+    for (int i = 0; i < FT_CHUNK_SIZE.x * FT_CHUNK_SIZE.z; i++) {
         /* get 'x' and 'z' indices */
-        int x = i % FT_CHUNK_SIZE_X,
-            z = i / FT_CHUNK_SIZE_X;
+        int x = i % FT_CHUNK_SIZE.x,
+            z = i / FT_CHUNK_SIZE.x;
 
         /* get 'volume' */
         int volume = chunk->volume[i];
         
         /* iterate on Y-axis of the 'chunk' */
-        for (int y = FT_CHUNK_SIZE_Y - 1; y >= 0; y--) {
+        for (int y = FT_CHUNK_SIZE.y - 1; y >= 0; y--) {
             /* 'y' offset by 'cy' */
             int yoff = chunk->offset.y + y;
 
@@ -169,16 +168,16 @@ static int __ft_worldgen_gen_grass(struct world_s *world, struct chunk_s *chunk)
     if (!chunk) { return (0); }
     
     /* iterate on X-axis and Z-axis of the 'chunk' */
-    for (int i = 0; i < FT_CHUNK_SIZE_X * FT_CHUNK_SIZE_Z; i++) {
+    for (int i = 0; i < FT_CHUNK_SIZE.x * FT_CHUNK_SIZE.z; i++) {
         /* get 'x' and 'z' indices */
-        int x = i % FT_CHUNK_SIZE_X,
-            z = i / FT_CHUNK_SIZE_X;
+        int x = i % FT_CHUNK_SIZE.x,
+            z = i / FT_CHUNK_SIZE.x;
 
         /* get 'volume' */
         int volume = chunk->volume[i];
         
         /* iterate on Y-axis of the 'chunk' */
-        for (int y = FT_CHUNK_SIZE_Y - 1; y >= 0; y--) {
+        for (int y = FT_CHUNK_SIZE.y - 1; y >= 0; y--) {
             /* 'y' offset by 'cy' */
             int yoff = chunk->offset.y + y;
 

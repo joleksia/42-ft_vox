@@ -53,9 +53,9 @@ extern int ft_chunk_create(struct chunk_s **self, struct world_s *parent, int x,
     chunk->origin = alg_ivec3(x, y, z);
 
     /* set 'offset' */
-    chunk->offset = alg_ivec3(x * FT_CHUNK_SIZE_X,
-                              y * FT_CHUNK_SIZE_Y,
-                              z * FT_CHUNK_SIZE_Z);
+    chunk->offset = alg_ivec3(x * FT_CHUNK_SIZE.x,
+                              y * FT_CHUNK_SIZE.y,
+                              z * FT_CHUNK_SIZE.z);
 
     /* set 'atoms' */
     SDL_AtomicSet(&chunk->atoms.create, 1);
@@ -165,7 +165,7 @@ extern int ft_chunk_update(struct chunk_s *self) {
 }
 
 
-extern int ft_chunk_render(struct chunk_s *self) {
+extern int ft_chunk_render(struct chunk_s *self, enum block_type_e type) {
     /* null-check */
     if (!self) { return (0); }
 
@@ -174,20 +174,28 @@ extern int ft_chunk_render(struct chunk_s *self) {
         /* get 'mesh' */
         struct
         chunk_mesh_s *mesh = &self->mesh;
-        
-        /* render 'trans' */
-        if (mesh->count[FT_BLOCK_TYPE_TRANS] > 0) {
-            __ft_chunk_mesh_render_t(mesh, self);
-        }
 
-        /* render 'solid' */
-        if (mesh->count[FT_BLOCK_TYPE_SOLID] > 0) {
-            __ft_chunk_mesh_render_s(mesh, self);
-        }
+        /* 'type' check */
+        switch (type) {
+            case (FT_BLOCK_TYPE_TRANS) : {
+                if (mesh->count[type] > 0) {
+                    __ft_chunk_mesh_render_t(mesh, self);
+                }
+            } break;
 
-        /* render 'water' */
-        if (mesh->count[FT_BLOCK_TYPE_WATER] > 0) {
-            __ft_chunk_mesh_render_w(mesh, self);
+            case (FT_BLOCK_TYPE_SOLID) : {
+                if (mesh->count[type] > 0) {
+                    __ft_chunk_mesh_render_s(mesh, self);
+                }
+            } break;
+
+            case (FT_BLOCK_TYPE_WATER) : {
+                if (mesh->count[type] > 0) {
+                    __ft_chunk_mesh_render_w(mesh, self);
+                }
+            } break;
+
+            default: { return (0); }
         }
     }
 
@@ -235,23 +243,23 @@ extern int ft_chunk_get(struct chunk_s *self, int bx, int by, int bz, u32 *resul
 
     int cx = self->origin.x;
     if (bx < 0) {
-        cx--; bx += FT_CHUNK_SIZE_X;
-    } else if (bx >= FT_CHUNK_SIZE_X) {
-        cx++; bx -= FT_CHUNK_SIZE_X;
+        cx--; bx += FT_CHUNK_SIZE.x;
+    } else if (bx >= FT_CHUNK_SIZE.x) {
+        cx++; bx -= FT_CHUNK_SIZE.x;
     }
 
     int cy = self->origin.y;
     if (by < 0) {
-        cy--; by += FT_CHUNK_SIZE_Y;
-    } else if (by >= FT_CHUNK_SIZE_Y) {
-        cy++; by -= FT_CHUNK_SIZE_Y;
+        cy--; by += FT_CHUNK_SIZE.y;
+    } else if (by >= FT_CHUNK_SIZE.y) {
+        cy++; by -= FT_CHUNK_SIZE.y;
     }
 
     int cz = self->origin.z;
     if (bz < 0) {
-        cz--; bz += FT_CHUNK_SIZE_Z;
-    } else if (bz >= FT_CHUNK_SIZE_Z) {
-        cz++; bz -= FT_CHUNK_SIZE_Z;
+        cz--; bz += FT_CHUNK_SIZE.z;
+    } else if (bz >= FT_CHUNK_SIZE.z) {
+        cz++; bz -= FT_CHUNK_SIZE.z;
     }
 
     /* get actual 'self' (bound-check) */
@@ -307,9 +315,9 @@ extern int ft_chunk_set(struct chunk_s *self, int bx, int by, int bz, int id) {
     /* null-check */
     if (!self) { return (0); }
 
-    bx = alg_clamp(bx, 0, FT_CHUNK_SIZE_X - 1),
-    by = alg_clamp(by, 0, FT_CHUNK_SIZE_Y - 1),
-    bz = alg_clamp(bz, 0, FT_CHUNK_SIZE_Z - 1);
+    bx = alg_clamp(bx, 0, FT_CHUNK_SIZE.x - 1),
+    by = alg_clamp(by, 0, FT_CHUNK_SIZE.y - 1),
+    bz = alg_clamp(bz, 0, FT_CHUNK_SIZE.z - 1);
 
     /* set 'id' */
     if (self->blocks) { self->blocks[FT_CHUNK_3D_1D(bx, by, bz)] = id; }
@@ -500,7 +508,9 @@ static int __ft_chunk_blocks_alloc(u32 **self) {
     if (!self) { return (0); }
 
     /* alloc. 'blocks' */
-    u32 *blocks = (u32 *) calloc(FT_CHUNK_SIZE, sizeof(u32));
+    u32 *blocks = (u32 *) calloc(FT_CHUNK_SIZE.x *
+                                 FT_CHUNK_SIZE.y *
+                                 FT_CHUNK_SIZE.z, sizeof(u32));
     if (!blocks) { return (0); }
 
     /* return 'self' */
@@ -526,7 +536,7 @@ static int __ft_chunk_volume_alloc(f32 **self) {
     if (!self) { return (0); }
 
     /* alloc. 'volume' */
-    f32 *volume = (f32 *) calloc(FT_CHUNK_SIZE_X * FT_CHUNK_SIZE_Z, sizeof(f32));
+    f32 *volume = (f32 *) calloc(FT_CHUNK_SIZE.x * FT_CHUNK_SIZE.z, sizeof(f32));
     if (!volume) { return (0); }
 
     /* return 'self' */
@@ -785,7 +795,10 @@ static int __ft_chunk_mesh_bake(struct chunk_data_s *self, struct chunk_s *chunk
     self->v[2].cnt = self->i[2].cnt = 0;
     
     /* iterate on every 'block' */
-    for (int i = 0; i < FT_CHUNK_SIZE; i++) {
+    int size = FT_CHUNK_SIZE.x *
+               FT_CHUNK_SIZE.y *
+               FT_CHUNK_SIZE.z;
+    for (int i = 0; i < size; i++) {
         /* get 'x', 'y', and 'z' */
         int x = 0,
             y = 0,

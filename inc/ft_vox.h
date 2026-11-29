@@ -5,6 +5,7 @@
 #if !defined (_ft_vox_h_)
 # define _ft_vox_h_ 1
 #
+# define _GNU_SOURCE
 # include <time.h>
 # include <stdio.h>
 # include <stddef.h>
@@ -501,35 +502,21 @@ extern int ft_blocks_create(void);
 
 /* ft_vox-chunk.c */
 
-# if !defined (FT_CHUNK_SIZE_X)
-#  define FT_CHUNK_SIZE_X 16 /* chunk X-axis size in blocks */
-# endif
-# 
-# if !defined (FT_CHUNK_SIZE_Y)
-#  define FT_CHUNK_SIZE_Y 16 /* chunk Y-axis size in blocks */
-# endif
-# 
-# if !defined (FT_CHUNK_SIZE_Z)
-#  define FT_CHUNK_SIZE_Z 16 /* chunk Z-axis size in blocks */
-# endif
+# define FT_CHUNK_SIZE ((ivec3) { 16, 16, 16 } )
 #
-# define FT_CHUNK_SIZE (FT_CHUNK_SIZE_X * \
-                        FT_CHUNK_SIZE_Y * \
-                        FT_CHUNK_SIZE_Z)
+# define FT_CHUNK_2D_1D(bx, by) ((bx) + \
+                                 (by) * FT_CHUNK_SIZE.x)
 #
-# define FT_CHUNK_2D_1D(x, y) ((x) + \
-                               (y) * FT_CHUNK_SIZE_X)
+# define FT_CHUNK_3D_1D(bx, by, bz) ((bx) + \
+                                     (by) * FT_CHUNK_SIZE.x + \
+                                     (bz) * FT_CHUNK_SIZE.x * FT_CHUNK_SIZE.y)
 #
-# define FT_CHUNK_3D_1D(x, y, z) ((x) + \
-                                  (y) * FT_CHUNK_SIZE_X + \
-                                  (z) * FT_CHUNK_SIZE_X * FT_CHUNK_SIZE_Y)
+# define FT_CHUNK_1D_2D(i, bx, by) ((by) = ((i)) / (FT_CHUNK_SIZE.x),\
+                                    (bx) = ((i)) % (FT_CHUNK_SIZE.x))
 #
-# define FT_CHUNK_1D_2D(i, x, y) ((y) = ((i)) / (FT_CHUNK_SIZE_X),\
-                                  (x) = ((i)) % (FT_CHUNK_SIZE_X))
-#
-# define FT_CHUNK_1D_3D(i, x, y, z) ((z) = ((i)) / (FT_CHUNK_SIZE_X * FT_CHUNK_SIZE_Y),\
-                                     (y) = ((i) / FT_CHUNK_SIZE_X) % (FT_CHUNK_SIZE_Y),\
-                                     (x) = ((i)) % (FT_CHUNK_SIZE_X))
+# define FT_CHUNK_1D_3D(i, bx, by, bz) ((bz) = ((i)) / (FT_CHUNK_SIZE.x * FT_CHUNK_SIZE.y),\
+                                        (by) = ((i) / FT_CHUNK_SIZE.x) % (FT_CHUNK_SIZE.y),\
+                                        (bx) = ((i)) % (FT_CHUNK_SIZE.x))
 
 struct chunk_mesh_s {
     /* NOTE: must match 'enum block_type_e' */
@@ -612,7 +599,7 @@ extern int ft_chunk_delete(struct chunk_s *);
 
 extern int ft_chunk_update(struct chunk_s *);
 
-extern int ft_chunk_render(struct chunk_s *);
+extern int ft_chunk_render(struct chunk_s *, enum block_type_e);
 
 /* memory func. */
 
@@ -637,36 +624,18 @@ extern int ft_chunk_mesh_upload(struct chunk_s *);
 
 /* ft_vox-world.c */
 
-# if !defined (FT_RENDER_DISTANCE_X)
-#  define FT_RENDER_DISTANCE_X 8 /* world X-axis render distance */
-#  define FT_RENDER_DIAMETER_X (FT_RENDER_DISTANCE_X * 2 + 1)
-# endif
+# define FT_RENDER_DISTANCE ((ivec3) { 8, 8, 8 } )
+# define FT_RENDER_DIAMETER ((ivec3) { FT_RENDER_DISTANCE.x * 2 + 1,\
+                                       FT_RENDER_DISTANCE.y * 2 + 1,\
+                                       FT_RENDER_DISTANCE.z * 2 + 1 } )
 #
-# if !defined (FT_RENDER_DISTANCE_Y)
-#  define FT_RENDER_DISTANCE_Y 8 /* world Y-axis render distance */
-#  define FT_RENDER_DIAMETER_Y (FT_RENDER_DISTANCE_Y * 2 + 1)
-# endif
+# define FT_WORLD_3D_1D(cx, cy, cz) ((cx) + \
+                                     (cy) * FT_RENDER_DIAMETER.x + \
+                                     (cz) * FT_RENDER_DIAMETER.x * FT_RENDER_DIAMETER.y)
 #
-# if !defined (FT_RENDER_DISTANCE_Z)
-#  define FT_RENDER_DISTANCE_Z 8 /* world Z-axis render distance */
-#  define FT_RENDER_DIAMETER_Z (FT_RENDER_DISTANCE_Z * 2 + 1)
-# endif
-#
-# define FT_RENDER_DISTANCE (FT_RENDER_DISTANCE_X * \
-                                 FT_RENDER_DISTANCE_Y * \
-                                 FT_RENDER_DISTANCE_Z)
-#
-# define FT_RENDER_DIAMETER (FT_RENDER_DIAMETER_X * \
-                                 FT_RENDER_DIAMETER_Y * \
-                                 FT_RENDER_DIAMETER_Z)
-#
-# define FT_WORLD_3D_1D(x, y, z) ((x) + \
-                                  (y) * FT_RENDER_DIAMETER_X + \
-                                  (z) * FT_RENDER_DIAMETER_X * FT_RENDER_DIAMETER_Y)
-#
-# define FT_WORLD_1D_3D(i, x, y, z) ((z) = ((i)) / (FT_RENDER_DIAMETER_X * FT_RENDER_DIAMETER_Y),\
-                                     (y) = ((i) / FT_RENDER_DIAMETER_X) % (FT_RENDER_DIAMETER_Y),\
-                                     (x) = ((i)) % (FT_RENDER_DIAMETER_X))
+# define FT_WORLD_1D_3D(i, cx, cy, cz) ((cz) = ((i)) / (FT_RENDER_DIAMETER.x * FT_RENDER_DIAMETER.y),\
+                                        (cy) = ((i) / FT_RENDER_DIAMETER.x) % (FT_RENDER_DIAMETER.y),\
+                                        (cx) = ((i)) % (FT_RENDER_DIAMETER.x))
 
 struct world_s {
     /* 'ecs' : 'ecs_s' object */
@@ -684,6 +653,9 @@ struct world_s {
     /* 'delete' : array of chunks to be deleted */
     struct
     chunk_s **delete;
+
+    /* 'order' : array of 'chunks' indices */
+    int *order;
 
     /* 'center' : current world's center position (in chunks) */
     ivec3 center;
@@ -726,9 +698,8 @@ extern int ft_world_out_of_bounds(struct world_s *, int, int, int);
 #  define FT_UPSAMPLE_STEP 4
 # endif
 #
-# /* NOTE: adding '+1' for, let's say, "next chunk" noise value (simulated) */
-# define FT_UPSAMPLE_X ((FT_CHUNK_SIZE_X / FT_UPSAMPLE_STEP) + 1)
-# define FT_UPSAMPLE_Z ((FT_CHUNK_SIZE_Z / FT_UPSAMPLE_STEP) + 1)
+# define FT_UPSAMPLE ((ivec2) { FT_CHUNK_SIZE.x / FT_UPSAMPLE_STEP + 1,\
+                                FT_CHUNK_SIZE.y / FT_UPSAMPLE_STEP + 1 } )
 
 extern int ft_worldgen_generate(struct world_s *, struct chunk_s *);
 

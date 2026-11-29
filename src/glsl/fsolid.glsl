@@ -20,11 +20,12 @@ uniform vec4 u_tint = vec4(1.0);
 
 
 void main() {
+    /* get 'sampler' pixel color from 'u_atlas' at 'v_texcoord' */
     vec4 sampler = texture(u_atlas, v_texcoord);
-    if (sampler.a < 0.1) {
-        discard;
-    }
+
+    /* get 'shading' */
+    float shading = 0.75 + 0.25 * v_normal.y - 0.1 * abs(v_normal.x);
 
     /* set 'f_color' */
-    f_color = vec4(sampler.rgb, sampler.a) * u_tint;
+    f_color = vec4(sampler.rgb * shading, sampler.a) * u_tint;
 }
