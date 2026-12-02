@@ -2,43 +2,80 @@
 
 /* static API */
 
+static int __ft_block_aabb(struct block_s *, struct aabb_s *, vec3);
+
+static int __ft_block_texcoord(struct block_s *, ivec2 *, enum face_e);
+
+
 struct block_s BLOCKS[INT16_MAX] = { 0 };
+
+struct block_s BLOCK_DEFAULT = {
+    
+    /* members */
+
+    .id = FT_BLOCK_NULL,
+    .type = FT_BLOCK_TYPE_NULL,
+
+    /* methods */
+
+    .aabb = __ft_block_aabb,
+    .texcoord = __ft_block_texcoord,
+
+};
 
 /* public API */
 
+#define FT_BLOCK_DEFINE(name) do { extern int ft_block_##name();\
+                                              ft_block_##name(); } while (0)
+
 extern int ft_blocks_create(void) {
+   
+    FT_BLOCK_DEFINE(air);
+    FT_BLOCK_DEFINE(dirt);
+    FT_BLOCK_DEFINE(stone);
+    FT_BLOCK_DEFINE(grass);
+    FT_BLOCK_DEFINE(dirt);
+    FT_BLOCK_DEFINE(sand);
+    FT_BLOCK_DEFINE(gravel);
+    FT_BLOCK_DEFINE(glass);
+    FT_BLOCK_DEFINE(water);
+
+    /* success */
+    return (1);
+}
+
+/* static API */
+
+static int __ft_block_aabb(struct block_s *self, struct aabb_s *aabb, vec3 position) {
+    /* null-check */
+    if (!self) { return (0); }
+
+    /* return 'aabb' */
+    if (aabb) {
+        *aabb = (struct aabb_s) {
+            .min = position,
+            .max = {
+                .x = position.x + 1,
+                .y = position.y + 1,
+                .z = position.z + 1,
+            }
+        };
+    }
+
+    /* success */
+    return (1);
+}
+
+
+static int __ft_block_texcoord(struct block_s *self, ivec2 *texcoord, enum face_e face) {
+    /* null-check */
+    if (!self) { return (0); }
+    (void) face;
     
-    /* create : 'FT_BLOCK_AIR' */
-    extern int ft_block_air();
-    ft_block_air();
-
-    /* create : 'FT_BLOCK_STONE' */
-    extern int ft_block_stone();
-    ft_block_stone();
-
-    /* create : 'FT_BLOCK_GRASS' */
-    extern int ft_block_grass();
-    ft_block_grass();
-
-    /* create : 'FT_BLOCK_DIRT' */
-    extern int ft_block_dirt();
-    ft_block_dirt();
-
-    /* create : 'FT_BLOCK_SAND' */
-    extern int ft_block_sand();
-    ft_block_sand();
-
-    /* create : 'FT_BLOCK_GRAVEL' */
-    extern int ft_block_gravel();
-    ft_block_gravel();
-
-    /* create : 'FT_BLOCK_GLASS' */
-    extern int ft_block_glass();
-    ft_block_glass();
-
-    /* create : 'FT_BLOCK_WATER' */
-    extern int ft_block_water();
-    ft_block_water();
+    /* return 'texcoord' */
+    if (texcoord) {
+        *texcoord = alg_ivec2(0.0, 0.0);
+    }
 
     /* success */
     return (1);

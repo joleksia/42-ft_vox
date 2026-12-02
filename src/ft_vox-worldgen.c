@@ -48,8 +48,8 @@ static int __ft_worldgen_gen_volume(struct world_s *world, struct chunk_s *chunk
             nz = i / FT_UPSAMPLE.x;
         
         /* get 'volume' */
-        f32 volume = fbm2d((chunk->offset.x + nx * FT_UPSAMPLE_STEP) * 0.01,
-                           (chunk->offset.z + nz * FT_UPSAMPLE_STEP) * 0.01,
+        f32 volume = fbm2d((chunk->offset.x + nx * FT_UPSAMPLE_STEP) * 0.005,
+                           (chunk->offset.z + nz * FT_UPSAMPLE_STEP) * 0.005,
                            2.0, 0.5, 8, world->seed);
 
         /* return 'volume' */

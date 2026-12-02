@@ -5,10 +5,11 @@
 int ft_block_air(void) {
     /* create new 'block' */
     struct
-    block_s block = { 0 };
+    block_s air = BLOCK_DEFAULT;
+    air.id = FT_BLOCK_AIR;
 
     /* return 'block' */
-    BLOCKS[block.id] = block;
+    BLOCKS[air.id] = air;
 
     /* success */
     return (1);

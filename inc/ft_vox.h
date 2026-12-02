@@ -70,6 +70,10 @@ struct shader_s;
 
 struct thpool_s;
 
+struct aabb_s;
+
+struct block_s;
+
 struct chunk_s;
 
 struct world_s;
@@ -423,15 +427,22 @@ extern int ft_thpool_queue(struct thpool_s *, void *, int (*) (void *));
 extern int ft_thpool_dequeue(struct thpool_s *, void *);
 
 
+/* ft_vox-aabb.c */
+
+struct aabb_s {
+    /* 'min' : minimum point */
+    vec3 min;
+
+    /* 'max' : maximum point */
+    vec3 max;
+};
+
+
 /* ft_vox-block.c */
 
-# if !defined (FT_BLOCK_SIZE_X)
-#  define FT_BLOCK_SIZE_X 16 /* block X-axis size in pixels */
-# endif
-# 
-# if !defined (FT_BLOCK_SIZE_Y)
-#  define FT_BLOCK_SIZE_Y 16 /* block Y-axis size in pixels */
-# endif
+# define FT_BLOCK_SIZE ((ivec3) { .x = 16,\
+                                  .y = 16,\
+                                  .z = 16 } )
 
 enum face_e {
     FT_FACE_NORTH = 0,
@@ -449,17 +460,21 @@ enum face_e {
 
 
 enum block_type_e {
+    FT_BLOCK_TYPE_NULL = -1,
     FT_BLOCK_TYPE_TRANS = 0,
     FT_BLOCK_TYPE_SOLID = 1,
-    FT_BLOCK_TYPE_WATER = 2,
+    FT_BLOCK_TYPE_LIQUID = 2,
 
     /* ... */
 
     FT_BLOCK_TYPE_COUNT
+
 };
 
 
 enum block_e {
+    FT_BLOCK_NULL = -1,
+
     FT_BLOCK_AIR = 0,
 
     FT_BLOCK_STONE,
@@ -478,7 +493,7 @@ enum block_e {
 
     /* ... */
 
-    FT_BLOCK_COUNT,
+    FT_BLOCK_COUNT
 
 };
 
@@ -492,17 +507,25 @@ struct block_s {
     enum
     block_type_e type : 8;
 
-    int (*texcoord) (struct block_s *, vec2 *, enum face_e);
+    /* 'aabb' : method returning axis-aligned bounding box of this block */
+    int (*aabb) (struct block_s *, struct aabb_s *, vec3);
+
+    /* 'texcoord' : method returning texture coordinates of this block */
+    int (*texcoord) (struct block_s *, ivec2 *, enum face_e);
 };
 
 extern struct block_s BLOCKS[INT16_MAX];
+
+extern struct block_s BLOCK_DEFAULT;
 
 
 extern int ft_blocks_create(void);
 
 /* ft_vox-chunk.c */
 
-# define FT_CHUNK_SIZE ((ivec3) { 16, 16, 16 } )
+# define FT_CHUNK_SIZE ((ivec3) { .x = 16,\
+                                  .y = 16,\
+                                  .z = 16 } )
 #
 # define FT_CHUNK_2D_1D(bx, by) ((bx) + \
                                  (by) * FT_CHUNK_SIZE.x)
@@ -518,23 +541,45 @@ extern int ft_blocks_create(void);
                                         (by) = ((i) / FT_CHUNK_SIZE.x) % (FT_CHUNK_SIZE.y),\
                                         (bx) = ((i)) % (FT_CHUNK_SIZE.x))
 
-struct chunk_mesh_s {
-    /* NOTE: must match 'enum block_type_e' */
-    GLuint vao[3],
-           vbo[3],
-           ibo[3],
-           count[3];
+enum chunk_state_e {
+
+    FT_CHUNK_CREATE = 0,
+
+    FT_CHUNK_DELETE,
+
+    FT_CHUNK_DATA_BAKE_SCHEDULE,
+    FT_CHUNK_DATA_BAKE_FINISHED,
+
+    FT_CHUNK_MESH_BAKE_SCHEDULE,
+    FT_CHUNK_MESH_BAKE_FINISHED,
+
+    FT_CHUNK_MESH_UPLOAD_SCHEDULE,
+    FT_CHUNK_MESH_UPLOAD_FINISHED,
+
 };
 
 
 struct chunk_data_s {
     /* NOTE: must match 'enum block_type_e' */
     struct {
-        u32 *arr;
+        u64 *arr;
         u32  cnt,
              cap;
-    } v[3],
-      i[3];
+    } v[3];
+    struct {
+        u16 *arr;
+        u32  cnt,
+             cap;
+    } i[3];
+};
+
+
+struct chunk_mesh_s {
+    /* NOTE: must match 'enum block_type_e' */
+    GLuint vao[3],
+           vbo[3],
+           ibo[3],
+           count[3];
 };
 
 
@@ -551,28 +596,8 @@ struct chunk_s {
 
     /* 'atoms' : chunk atoms */
     struct {
-        /* 'is_created' : chunk is created */
-        SDL_atomic_t create;
-
-        /* 'delete' : chunk is queued for deletion */
         SDL_atomic_t delete;
-        
-        /* 'generate' : chunk is generated */
-        SDL_atomic_t generate;
-        
-        /* 'meshed' : chunk is meshed */
-        SDL_atomic_t meshed;
-
-        /* 'upload' : chunk is uploaded */
-        SDL_atomic_t upload;
-
-        /* 'dirty' : chunk changed */
-        SDL_atomic_t dirty;
-
-        /* 'populated' : chunk is populated by blocks */
-        SDL_atomic_t populated;
-
-        /* 'refer' : chunk's reference count */
+        SDL_atomic_t state;
         SDL_atomic_t refer;
     } atoms;
 
@@ -615,7 +640,7 @@ extern int ft_chunk_set(struct chunk_s *, int, int, int, int);
 
 /* pipeline func. */
 
-extern int ft_chunk_generate(struct chunk_s *);
+extern int ft_chunk_data_bake(struct chunk_s *);
 
 extern int ft_chunk_mesh_bake(struct chunk_s *);
 
@@ -624,10 +649,12 @@ extern int ft_chunk_mesh_upload(struct chunk_s *);
 
 /* ft_vox-world.c */
 
-# define FT_RENDER_DISTANCE ((ivec3) { 8, 8, 8 } )
-# define FT_RENDER_DIAMETER ((ivec3) { FT_RENDER_DISTANCE.x * 2 + 1,\
-                                       FT_RENDER_DISTANCE.y * 2 + 1,\
-                                       FT_RENDER_DISTANCE.z * 2 + 1 } )
+# define FT_RENDER_DISTANCE ((ivec3) { .x = 8,\
+                                       .y = 8,\
+                                       .z = 8 } )
+# define FT_RENDER_DIAMETER ((ivec3) { .x = FT_RENDER_DISTANCE.x * 2 + 1,\
+                                       .y = FT_RENDER_DISTANCE.y * 2 + 1,\
+                                       .z = FT_RENDER_DISTANCE.z * 2 + 1 } )
 #
 # define FT_WORLD_3D_1D(cx, cy, cz) ((cx) + \
                                      (cy) * FT_RENDER_DIAMETER.x + \

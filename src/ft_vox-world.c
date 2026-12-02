@@ -155,7 +155,7 @@ extern int ft_world_render(struct world_s *self) {
         ft_ecs_render(ecs);
     }
 
-    /* render : 'trans' / 'solid' */
+    /* render : 'solid' */
     int size = FT_RENDER_DIAMETER.x *
                FT_RENDER_DIAMETER.y *
                FT_RENDER_DIAMETER.z;
@@ -165,8 +165,16 @@ extern int ft_world_render(struct world_s *self) {
         chunk_s *chunk = self->chunks[self->order[i]];
         if (!chunk) { continue; }
 
-        ft_chunk_render(chunk, FT_BLOCK_TYPE_TRANS);
         ft_chunk_render(chunk, FT_BLOCK_TYPE_SOLID);
+    }
+    
+    /* render : 'trans' */
+    for (int i = 0; i < size; i++) {
+        struct
+        chunk_s *chunk = self->chunks[self->order[i]];
+        if (!chunk) { continue; }
+
+        ft_chunk_render(chunk, FT_BLOCK_TYPE_TRANS);
     }
     
     /* render : 'water' */
@@ -176,7 +184,7 @@ extern int ft_world_render(struct world_s *self) {
         chunk_s *chunk = self->chunks[self->order[i]];
         if (!chunk) { continue; }
 
-        ft_chunk_render(chunk, FT_BLOCK_TYPE_WATER);
+        ft_chunk_render(chunk, FT_BLOCK_TYPE_LIQUID);
     }
 
     /* success */
