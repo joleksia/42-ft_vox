@@ -9,7 +9,7 @@ extern int ft_sampler_create(struct sampler_s **self, const char *path) {
     if (!sampler) { return (0); }
 
     /* load 'image' from 'path' */
-    stbi_set_flip_vertically_on_load(1);
+    /* stbi_set_flip_vertically_on_load(1); */
     u8 *image = stbi_load(path, &sampler->width,
                                 &sampler->height,
                                 &sampler->channel, 4);

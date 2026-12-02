@@ -62,7 +62,6 @@ void main() {
 
     /* get 'texcoord' */
     vec2 texaspect = ATLAS_SIZE / BLOCK_SIZE;
-    vec2 texoffset = FT_VOX_CUBE_TEXCOORD[index];
     vec2 texcoord = vec2((a_vertex.y >> 0) & 0xffu,
                          (a_vertex.y >> 8) & 0xffu);
 
@@ -73,7 +72,7 @@ void main() {
     v_position = position;
 
     /* set 'v_texcoord' */
-    v_texcoord = (vec2(texcoord.x, texaspect.y - 1.0 - texcoord.y) + texoffset) / texaspect;
+    v_texcoord = vec2(texcoord.x, texcoord.y) / texaspect;
 
     /* set 'v_normal' */
     v_normal = normal;

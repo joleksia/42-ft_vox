@@ -453,40 +453,40 @@ static int __ft_cube_face(u8 x, u8 y, u8 z, u8 u, u8 v, u8 f, u8 ao, u64 *vrt, u
     if (!vrt) { return (0); }
     switch (f) {
         case (FT_FACE_NORTH): {
-            __ft_vertex(x + 1, y,     z,     f, u, v, ao, &vrt[0]);
-            __ft_vertex(x,     y,     z,     f, u, v, ao, &vrt[1]);
-            __ft_vertex(x + 1, y + 1, z,     f, u, v, ao, &vrt[2]);
-            __ft_vertex(x,     y + 1, z,     f, u, v, ao, &vrt[3]);
+            __ft_vertex(x + 1, y + 0, z + 0, f, u + 0, v + 1, ao, &vrt[0]);
+            __ft_vertex(x + 0, y + 0, z + 0, f, u + 1, v + 1, ao, &vrt[1]);
+            __ft_vertex(x + 1, y + 1, z + 0, f, u + 0, v + 0, ao, &vrt[2]);
+            __ft_vertex(x + 0, y + 1, z + 0, f, u + 1, v + 0, ao, &vrt[3]);
         } break;
         case (FT_FACE_SOUTH): {
-            __ft_vertex(x,     y,     z + 1, f, u, v, ao, &vrt[0]);
-            __ft_vertex(x + 1, y,     z + 1, f, u, v, ao, &vrt[1]);
-            __ft_vertex(x,     y + 1, z + 1, f, u, v, ao, &vrt[2]);
-            __ft_vertex(x + 1, y + 1, z + 1, f, u, v, ao, &vrt[3]);
+            __ft_vertex(x + 0, y + 0, z + 1, f, u + 0, v + 1, ao, &vrt[0]);
+            __ft_vertex(x + 1, y + 0, z + 1, f, u + 1, v + 1, ao, &vrt[1]);
+            __ft_vertex(x + 0, y + 1, z + 1, f, u + 0, v + 0, ao, &vrt[2]);
+            __ft_vertex(x + 1, y + 1, z + 1, f, u + 1, v + 0, ao, &vrt[3]);
         } break;
         case (FT_FACE_WEST): {
-            __ft_vertex(x,     y,     z,     f, u, v, ao, &vrt[0]);
-            __ft_vertex(x,     y,     z + 1, f, u, v, ao, &vrt[1]);
-            __ft_vertex(x,     y + 1, z,     f, u, v, ao, &vrt[2]);
-            __ft_vertex(x,     y + 1, z + 1, f, u, v, ao, &vrt[3]);
-        } break;
-        case (FT_FACE_EAST): {
-            __ft_vertex(x + 1, y,     z + 1, f, u, v, ao, &vrt[0]);
-            __ft_vertex(x + 1, y,     z,     f, u, v, ao, &vrt[1]);
-            __ft_vertex(x + 1, y + 1, z + 1, f, u, v, ao, &vrt[2]);
-            __ft_vertex(x + 1, y + 1, z,     f, u, v, ao, &vrt[3]);
+            __ft_vertex(x + 0, y + 0, z + 0, f, u + 0, v + 1, ao, &vrt[0]);
+            __ft_vertex(x + 0, y + 0, z + 1, f, u + 1, v + 1, ao, &vrt[1]);
+            __ft_vertex(x + 0, y + 1, z + 0, f, u + 0, v + 0, ao, &vrt[2]);
+            __ft_vertex(x + 0, y + 1, z + 1, f, u + 1, v + 0, ao, &vrt[3]);
+        } break;                                            
+        case (FT_FACE_EAST): {                              
+            __ft_vertex(x + 1, y + 0, z + 1, f, u + 0, v + 1, ao, &vrt[0]);
+            __ft_vertex(x + 1, y + 0, z + 0, f, u + 1, v + 1, ao, &vrt[1]);
+            __ft_vertex(x + 1, y + 1, z + 1, f, u + 0, v + 0, ao, &vrt[2]);
+            __ft_vertex(x + 1, y + 1, z + 0, f, u + 1, v + 0, ao, &vrt[3]);
         } break;
         case (FT_FACE_DOWN): {
-            __ft_vertex(x,     y, z,         f, u, v, ao, &vrt[0]);
-            __ft_vertex(x + 1, y, z,         f, u, v, ao, &vrt[1]);
-            __ft_vertex(x,     y, z + 1,     f, u, v, ao, &vrt[2]);
-            __ft_vertex(x + 1, y, z + 1,     f, u, v, ao, &vrt[3]);
-        } break;
-        case (FT_FACE_TOP): {
-            __ft_vertex(x,     y + 1, z + 1, f, u, v, ao, &vrt[0]);
-            __ft_vertex(x + 1, y + 1, z + 1, f, u, v, ao, &vrt[1]);
-            __ft_vertex(x,     y + 1, z,     f, u, v, ao, &vrt[2]);
-            __ft_vertex(x + 1, y + 1, z,     f, u, v, ao, &vrt[3]);
+            __ft_vertex(x + 0, y + 0, z + 0, f, u + 0, v + 1, ao, &vrt[0]);
+            __ft_vertex(x + 1, y + 0, z + 0, f, u + 1, v + 1, ao, &vrt[1]);
+            __ft_vertex(x + 0, y + 0, z + 1, f, u + 0, v + 0, ao, &vrt[2]);
+            __ft_vertex(x + 1, y + 0, z + 1, f, u + 1, v + 0, ao, &vrt[3]);
+        } break;                                            
+        case (FT_FACE_TOP): {                               
+            __ft_vertex(x + 0, y + 1, z + 1, f, u + 0, v + 1, ao, &vrt[0]);
+            __ft_vertex(x + 1, y + 1, z + 1, f, u + 1, v + 1, ao, &vrt[1]);
+            __ft_vertex(x + 0, y + 1, z + 0, f, u + 0, v + 0, ao, &vrt[2]);
+            __ft_vertex(x + 1, y + 1, z + 0, f, u + 1, v + 0, ao, &vrt[3]);
         } break;
     }
 
