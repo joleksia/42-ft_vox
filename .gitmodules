@@ -14,3 +14,6 @@
 	path = stb
 	url = https://github.com/nothings/stb.git
 	branch = master
+[submodule "thpool.h"]
+	path = thpool.h
+	url = https://github.com/joleksia/thpool.h.git

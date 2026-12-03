@@ -25,7 +25,7 @@ extern int ft_world_create(struct world_s **self, const int seed) {
     if (!ft_ecs_create(&world->ecs, world)) { ft_world_delete(world); return (0); }
 
     /* alloc 'pool' */
-    if (!ft_thpool_create(&world->pool)) { ft_world_delete(world); return (0); }
+    if (!thp_create(&world->pool, SDL_GetCPUCount() - 1)) { ft_world_delete(world); return (0); }
 
     /* alloc. 'chunks' */
     int size = FT_RENDER_DIAMETER.x *
@@ -51,9 +51,7 @@ extern int ft_world_delete(struct world_s *self) {
     if (!self) { return (0); }
 
     /* release 'pool' */
-    struct
-    thpool_s *pool = self->pool;
-    if (pool) { ft_thpool_delete(pool); }
+    thp_delete(&self->pool);
 
     /* release 'ecs' */
     struct
@@ -292,7 +290,7 @@ extern int ft_world_center(struct world_s *self, const ivec3 block) {
             /* add 'chunk' to 'delete' array */
             for (int j = 0; j < size; j++) {
                 if (!self->delete[j]) {
-                    SDL_AtomicSet(&chunk->atoms.delete, 1);
+                    atomic_store(&chunk->atoms.delete, 1);
                     self->delete[j] = chunk;
                     break;
                 }
@@ -317,6 +315,10 @@ extern int ft_world_center(struct world_s *self, const ivec3 block) {
 extern int ft_world_flush_delete(struct world_s *self) {
     /* null-check */
     if (!self) { return (0); }
+    
+    /* 'pool' reference  */    
+    struct
+    thpool_s *pool = &self->pool;
 
     /* iterate on 'delete' array */
     struct
@@ -333,11 +335,11 @@ extern int ft_world_flush_delete(struct world_s *self) {
         if (!chunk) { continue; }
         
         /* drop all the 'chunk' jobs */
-        int dropped = ft_thpool_dequeue(self->pool, chunk);
-        SDL_AtomicAdd(&chunk->atoms.refer, -dropped);
+        int dropped = thp_dequeue(pool, chunk);
+        atomic_fetch_sub(&chunk->atoms.refer, dropped);
 
         /* wait for all 'chunk's jobs to finish */
-        if (SDL_AtomicGet(&chunk->atoms.refer) == 0) {
+        if (atomic_load(&chunk->atoms.refer) == 0) {
             /* release 'delete[i]' */
             ft_chunk_delete(delete[i]); delete[i] = 0;
         }

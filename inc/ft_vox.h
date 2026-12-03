@@ -12,9 +12,11 @@
 # include <stdint.h>
 # include <stdlib.h>
 # include <stdarg.h>
+# include <stdatomic.h>
 #
 # include "glld.h"
 # include "perlin.h"
+# include "thpool.h"
 # include "algebra.h"
 # include "stb_image.h"
 #
@@ -67,8 +69,6 @@ struct entity_s;
 struct ecs_s;
 
 struct shader_s;
-
-struct thpool_s;
 
 struct aabb_s;
 
@@ -374,59 +374,6 @@ extern vec3 ft_camera_rotate(struct camera_s *, struct mouse_s *, float);
 extern int ft_camera_matrix(struct camera_s *, mat4 *, mat4 *);
 
 
-/* ft_vox-thread.c */
-
-typedef int (*thread_pool_func_t) (void *);
-
-
-struct job_node_s {
-    /* 'next' : pointer to next 'node' */
-    struct
-    job_node_s *next;
-
-    /* 'data' : reference to data object of this job */
-    void *data;
-
-    /* 'func' : function pointer executed by thread pool */
-    thread_pool_func_t func;
-};
-
-
-struct thpool_s {
-    /* 'mutex' : main thread pool mutex */
-    SDL_mutex *mutex;
-
-    /* 'cond' : signals received to the threads */
-    SDL_cond *cond;
-
-    /* 'threads' : array of threads */
-    struct {
-        size_t size;
-        SDL_Thread **data;
-    } threads;
-
-    /* 'jobs' : queue of jobs */
-    struct {
-        size_t size;
-        struct
-        job_node_s *head,
-                   *tail;
-    } jobs;
-
-    /* 'alive' : if thread pool is alive */
-    SDL_atomic_t alive;
-};
-
-
-extern int ft_thpool_create(struct thpool_s **);
-
-extern int ft_thpool_delete(struct thpool_s *);
-
-extern int ft_thpool_queue(struct thpool_s *, void *, int (*) (void *));
-
-extern int ft_thpool_dequeue(struct thpool_s *, void *);
-
-
 /* ft_vox-aabb.c */
 
 struct aabb_s {
@@ -596,18 +543,18 @@ struct chunk_s {
 
     /* 'atoms' : chunk atoms */
     struct {
-        SDL_atomic_t delete;
-        SDL_atomic_t state;
-        SDL_atomic_t refer;
+        atomic_int delete;
+        atomic_int state;
+        atomic_int refer;
     } atoms;
-
-    /* 'mesh' : GPU chunk data */
-    struct
-    chunk_mesh_s mesh;
 
     /* 'data' : CPU chunk data */
     struct
     chunk_data_s data;
+
+    /* 'mesh' : GPU chunk data */
+    struct
+    chunk_mesh_s mesh;
 
     /* 'origin' : 'parent' position (in chunks) */
     ivec3 origin;
@@ -671,7 +618,7 @@ struct world_s {
 
     /* 'pool' : 'thpool_s' object */
     struct
-    thpool_s *pool;
+    thpool_s pool;
 
     /* 'chunks' : array of chunk pointers */
     struct

@@ -72,9 +72,9 @@ extern int ft_chunk_create(struct chunk_s **self, struct world_s *parent, int x,
                               z * FT_CHUNK_SIZE.z);
 
     /* set 'atoms' */
-    SDL_AtomicSet(&chunk->atoms.delete, 0);
-    SDL_AtomicSet(&chunk->atoms.refer,  0);
-    SDL_AtomicSet(&chunk->atoms.state,  FT_CHUNK_CREATE);
+    atomic_store(&chunk->atoms.delete, 0);
+    atomic_store(&chunk->atoms.refer,  0);
+    atomic_store(&chunk->atoms.state,  FT_CHUNK_CREATE);
 
     /* return 'self' */
     *self = chunk;
@@ -113,25 +113,23 @@ extern int ft_chunk_update(struct chunk_s *self) {
     if (!self) { return (0); }
     
     /* 'pool' reference  */    
-    struct thpool_s *pool = self->parent->pool;
-    if (!pool) { return (0); }
+    struct
+    thpool_s *pool = &self->parent->pool;
 
     /* 'delete' check */
-    if (SDL_AtomicGet(&self->atoms.delete)) { return (1); }
+    if (atomic_load(&self->atoms.delete)) { return (1); }
 
     /* 'state' check */
-    switch (SDL_AtomicGet(&self->atoms.state)) {
+    switch (atomic_load(&self->atoms.state)) {
 
         case (FT_CHUNK_CREATE):
         case (FT_CHUNK_DATA_BAKE_SCHEDULE): {
             /* schedule 'data_bake' */
-            if (SDL_AtomicCAS(&self->atoms.state,
-                              FT_CHUNK_CREATE,
-                              FT_CHUNK_DATA_BAKE_SCHEDULE)
-            ) {
-                SDL_AtomicIncRef(&self->atoms.refer);
-                if (!ft_thpool_queue(pool, self, (thread_pool_func_t) ft_chunk_data_bake)) {
-                    SDL_AtomicDecRef(&self->atoms.refer);
+            if (atomic_load(&self->atoms.state) == FT_CHUNK_CREATE) {
+                atomic_store(&self->atoms.state, FT_CHUNK_DATA_BAKE_SCHEDULE);
+                atomic_fetch_add(&self->atoms.refer, 1);
+                if (!thp_queue(pool, self, (thfunc_t) ft_chunk_data_bake)) {
+                    atomic_fetch_sub(&self->atoms.refer, 1);
                 }
             }
         } break;
@@ -152,7 +150,7 @@ extern int ft_chunk_update(struct chunk_s *self) {
                 if (!near[f]) { ready = 0; break; }
 
                 /* check if 'near' hadn't bake 'data' */
-                if (SDL_AtomicGet(&near[f]->atoms.state) < FT_CHUNK_DATA_BAKE_FINISHED) {
+                if (atomic_load(&near[f]->atoms.state) < FT_CHUNK_DATA_BAKE_FINISHED) {
                     ready = 0; break;
                 }
             }
@@ -160,13 +158,11 @@ extern int ft_chunk_update(struct chunk_s *self) {
             /* if 'ready'... */
             if (ready) {
                 /* schedule 'mesh_bake' */
-                if (SDL_AtomicCAS(&self->atoms.state,
-                                  FT_CHUNK_DATA_BAKE_FINISHED,
-                                  FT_CHUNK_MESH_BAKE_SCHEDULE)
-                ) {
-                    SDL_AtomicIncRef(&self->atoms.refer);
-                    if (!ft_thpool_queue(pool, self, (thread_pool_func_t) ft_chunk_mesh_bake)) {
-                        SDL_AtomicDecRef(&self->atoms.refer);
+                if (atomic_load(&self->atoms.state) == FT_CHUNK_DATA_BAKE_FINISHED) {
+                    atomic_store(&self->atoms.state, FT_CHUNK_MESH_BAKE_SCHEDULE);
+                    atomic_fetch_add(&self->atoms.refer, 1);
+                    if (!thp_queue(pool, self, (thfunc_t) ft_chunk_mesh_bake)) {
+                        atomic_fetch_sub(&self->atoms.refer, 1);
                     }
                 }
             }
@@ -175,13 +171,11 @@ extern int ft_chunk_update(struct chunk_s *self) {
         case (FT_CHUNK_MESH_BAKE_FINISHED):
         case (FT_CHUNK_MESH_UPLOAD_SCHEDULE): {
             /* schedule 'mesh_upload' */
-            if (SDL_AtomicCAS(&self->atoms.state,
-                              FT_CHUNK_MESH_BAKE_FINISHED,
-                              FT_CHUNK_MESH_UPLOAD_SCHEDULE)
-            ) {
-                SDL_AtomicIncRef(&self->atoms.refer);
+            if (atomic_load(&self->atoms.state) == FT_CHUNK_MESH_BAKE_FINISHED) {
+                atomic_store(&self->atoms.state, FT_CHUNK_MESH_UPLOAD_SCHEDULE);
+                atomic_fetch_add(&self->atoms.refer, 1);
                 if (!ft_chunk_mesh_upload(self)) {
-                    SDL_AtomicDecRef(&self->atoms.refer);
+                    atomic_fetch_sub(&self->atoms.refer, 1);
                 }
             }
         } break;
@@ -197,10 +191,10 @@ extern int ft_chunk_render(struct chunk_s *self, enum block_type_e type) {
     if (!self) { return (0); }
 
     /* 'delete' check */
-    if (SDL_AtomicGet(&self->atoms.delete)) { return (1); }
+    if (atomic_load(&self->atoms.delete)) { return (1); }
 
     /* 'state' check */
-    switch (SDL_AtomicGet(&self->atoms.state)) {
+    switch (atomic_load(&self->atoms.state)) {
         case (FT_CHUNK_MESH_UPLOAD_FINISHED): {
             /* get 'mesh' */
             struct
@@ -372,9 +366,9 @@ extern int ft_chunk_data_bake(struct chunk_s *self) {
 
     /* call func. */
     int status = __ft_chunk_data_bake(self);
-    SDL_AtomicDecRef(&self->atoms.refer);
-    SDL_AtomicSet(&self->atoms.state, status ? FT_CHUNK_DATA_BAKE_FINISHED :
-                                               FT_CHUNK_DATA_BAKE_SCHEDULE);
+    atomic_fetch_sub(&self->atoms.refer, 1);
+    atomic_store(&self->atoms.state, status ? FT_CHUNK_DATA_BAKE_FINISHED :
+                                              FT_CHUNK_DATA_BAKE_SCHEDULE);
 
     /* return 'status' */
     return (status);
@@ -387,9 +381,9 @@ extern int ft_chunk_mesh_bake(struct chunk_s *self) {
 
     /* call func. */
     int status = __ft_chunk_mesh_bake(&self->data, self);
-    SDL_AtomicDecRef(&self->atoms.refer);
-    SDL_AtomicSet(&self->atoms.state, status ? FT_CHUNK_MESH_BAKE_FINISHED :
-                                               FT_CHUNK_MESH_BAKE_SCHEDULE);
+    atomic_fetch_sub(&self->atoms.refer, 1);
+    atomic_store(&self->atoms.state, status ? FT_CHUNK_MESH_BAKE_FINISHED :
+                                              FT_CHUNK_MESH_BAKE_SCHEDULE);
 
     /* return 'status' */
     return (status);
@@ -402,9 +396,9 @@ extern int ft_chunk_mesh_upload(struct chunk_s *self) {
 
     /* call func. */
     int status = __ft_chunk_mesh_upload(&self->mesh, &self->data, self);
-    SDL_AtomicDecRef(&self->atoms.refer);
-    SDL_AtomicSet(&self->atoms.state, status ? FT_CHUNK_MESH_UPLOAD_FINISHED :
-                                               FT_CHUNK_MESH_UPLOAD_SCHEDULE);
+    atomic_fetch_sub(&self->atoms.refer, 1);
+    atomic_store(&self->atoms.state, status ? FT_CHUNK_MESH_UPLOAD_FINISHED :
+                                              FT_CHUNK_MESH_UPLOAD_SCHEDULE);
 
     /* return 'status' */
     return (status);
