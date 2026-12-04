@@ -4,7 +4,7 @@
 
 static int __ft_block_aabb(struct block_s *, struct aabb_s *, vec3);
 
-static int __ft_block_texcoord(struct block_s *, ivec2 *, enum face_e);
+static int __ft_block_texcoord(struct block_s *, vec2 *, enum side_e);
 
 
 struct block_s BLOCKS[INT16_MAX] = { 0 };
@@ -67,14 +67,14 @@ static int __ft_block_aabb(struct block_s *self, struct aabb_s *aabb, vec3 posit
 }
 
 
-static int __ft_block_texcoord(struct block_s *self, ivec2 *texcoord, enum face_e face) {
+static int __ft_block_texcoord(struct block_s *self, vec2 *texcoord, enum side_e side) {
     /* null-check */
     if (!self) { return (0); }
-    (void) face;
+    (void) side;
     
     /* return 'texcoord' */
     if (texcoord) {
-        *texcoord = alg_ivec2(0.0, 0.0);
+        *texcoord = alg_vec2(0.0, 0.0);
     }
 
     /* success */

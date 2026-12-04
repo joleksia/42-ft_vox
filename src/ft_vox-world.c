@@ -224,12 +224,12 @@ extern int ft_world_get_near(struct world_s *self, int x, int y, int z, struct c
     /* get the list of 'chunks' */
     struct
     chunk_s *chunks[6] = { 0 };
-    ft_world_get(self, x,     y,     z - 1, &chunks[FT_FACE_NORTH]);
-    ft_world_get(self, x,     y,     z + 1, &chunks[FT_FACE_SOUTH]);
-    ft_world_get(self, x - 1, y,     z,     &chunks[FT_FACE_WEST]);
-    ft_world_get(self, x + 1, y,     z,     &chunks[FT_FACE_EAST]);
-    ft_world_get(self, x,     y - 1, z,     &chunks[FT_FACE_DOWN]);
-    ft_world_get(self, x,     y + 1, z,     &chunks[FT_FACE_TOP]);
+    ft_world_get(self, x,     y,     z - 1, &chunks[0]);
+    ft_world_get(self, x,     y,     z + 1, &chunks[1]);
+    ft_world_get(self, x - 1, y,     z,     &chunks[2]);
+    ft_world_get(self, x + 1, y,     z,     &chunks[3]);
+    ft_world_get(self, x,     y - 1, z,     &chunks[4]);
+    ft_world_get(self, x,     y + 1, z,     &chunks[5]);
 
     /* copy 'chunks' to 'result' */
     if (result) { memcpy(result, chunks, sizeof(chunks)); }

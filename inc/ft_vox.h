@@ -391,17 +391,15 @@ struct aabb_s {
                                   .y = 16,\
                                   .z = 16 } )
 
-enum face_e {
-    FT_FACE_NORTH = 0,
-    FT_FACE_SOUTH = 1,
-    FT_FACE_WEST = 2,
-    FT_FACE_EAST = 3,
-    FT_FACE_DOWN = 4,
-    FT_FACE_TOP = 5,
+enum side_e {
+    FT_NORTH = 0,
+    FT_SOUTH = 1,
+    FT_WEST = 2,
+    FT_EAST = 3,
+    FT_DOWN = 4,
+    FT_TOP = 5,
 
     /* ... */
-
-    FT_FACE_COUNT
 };
 
 
@@ -445,6 +443,12 @@ enum block_e {
 };
 
 
+struct block_face_s {
+    u64 v[4];
+    u16 i[6];
+};
+
+
 struct block_s {
     /* 'id' : 16-bit numerical representation of a block */
     enum
@@ -458,7 +462,7 @@ struct block_s {
     int (*aabb) (struct block_s *, struct aabb_s *, vec3);
 
     /* 'texcoord' : method returning texture coordinates of this block */
-    int (*texcoord) (struct block_s *, ivec2 *, enum face_e);
+    int (*texcoord) (struct block_s *, vec2 *, enum side_e);
 };
 
 extern struct block_s BLOCKS[INT16_MAX];

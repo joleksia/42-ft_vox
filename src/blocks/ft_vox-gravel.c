@@ -2,7 +2,7 @@
 
 /* static API */
 
-static int __ft_gravel_texcoord(struct block_s *, ivec2 *, enum face_e);
+static int __ft_gravel_texcoord(struct block_s *, vec2 *, enum side_e);
 
 /* public API */
 
@@ -23,14 +23,14 @@ int ft_block_gravel(void) {
 
 /* static API */
 
-static int __ft_gravel_texcoord(struct block_s *self, ivec2 *uv, enum face_e face) {
+static int __ft_gravel_texcoord(struct block_s *self, vec2 *uv, enum side_e side) {
     /* null-check */
     if (!self) { return (0); }
-    (void) face;
+    (void) side;
 
     /* return 'uv' */
     if (uv) {
-        *uv = alg_ivec2(5.0, 0.0);
+        *uv = alg_vec2(5.0, 0.0);
     }
 
     /* success */
