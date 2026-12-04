@@ -12,7 +12,7 @@ layout (location=2)
 in vec3 v_normal;
 
 layout (location=3)
-in vec4 v_ambient;
+in float v_ambient;
 
 /* outputs */
 
@@ -31,11 +31,8 @@ void main() {
     /* apply 'u_atlas' to 'f_color' */ 
     f_color = texture(u_atlas, v_texcoord);
 
-    /* apply 'ao' to 'f_color' */
-    float ao0 = mix(v_ambient.x, v_ambient.y, fract(v_texcoord.x));
-    float ao1 = mix(v_ambient.z, v_ambient.w, fract(v_texcoord.x));
-    float ao  = mix(ao0, ao1, fract(v_texcoord.y));
-    f_color.rgb *= ao;
+    /* apply 'v_ambient' to 'f_color' */
+    f_color.rgb *= v_ambient;
 
     /* apply 'u_tint' to 'f_color' */
     f_color *= u_tint;

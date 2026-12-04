@@ -2,11 +2,11 @@
 
 /* static API */
 
-static int __ft_vertex(u8, u8, u8, u8, u8, u8, u8, u64 *);
+static int __ft_vertex(vec3, vec2, vec3, u8, u64 *);
 
 static int __ft_vertex_ao(u8, u8, u8, u8 *); 
 
-static int __ft_cube_face(u8, u8, u8, u8, u8, u8, u8, u64 *, u16 *, u32);
+static int __ft_cube_face(struct chunk_s *, u8, u8, u8, u8, u8, u8, u64 *, u16 *, u8 *, u32);
 
 static int __ft_pushv(u64 **, u32 *, u32 *, u64 *, u32);
 
@@ -216,7 +216,8 @@ extern int ft_chunk_render(struct chunk_s *self, enum block_type_e type) {
 
                 case (FT_BLOCK_TYPE_LIQUID) : {
                     if (mesh->count[type] > 0) {
-                        __ft_chunk_mesh_render_l(mesh, self);
+                        // __ft_chunk_mesh_render_l(mesh, self);
+                        __ft_chunk_mesh_render_l(0, 0);
                     }
                 } break;
 
@@ -406,21 +407,30 @@ extern int ft_chunk_mesh_upload(struct chunk_s *self) {
 
 /* static API */
 
-/* TODO:
- * pack ambient occulusion
- * */
-static int __ft_vertex(u8 x, u8 y, u8 z, u8 f, u8 u, u8 v, u8 ao, u64 *vertex) {
+static int __ft_vertex(vec3 position, vec2 texcoord, vec3 normals, u8 ambient, u64 *vertex) {
     /* null-check */
     if (!vertex) { return (0); }
 
-    /* return 64-bit vertex layout */
-    u32 lo = (x & 0xffu) <<  0|
-             (y & 0xffu) <<  8|
-             (z & 0xffu) << 16|
-             (f & 0xffu) << 24;
-    u32 hi = (u  & 0xffu) <<  0|
-             (v  & 0xffu) <<  8|
-             (ao & 0xffu) << 16;
+    /* 'vertex's lower 32-bits */
+    u8 x = position.x,
+       y = position.y,
+       z = position.z;
+    u8 f = ((normals.x != 0.0)) << 0 | ((normals.x < 0.0) << 1)|
+           ((normals.y != 0.0)) << 2 | ((normals.y < 0.0) << 3)|
+           ((normals.z != 0.0)) << 4 | ((normals.z < 0.0) << 5);
+    u32 lo = (x <<  0)|
+             (y <<  8)|
+             (z << 16)|
+             (f << 24);
+
+
+    /* 'vertex's higher 32-bits */
+    u8 u = texcoord.x,
+       v = texcoord.y;
+    u8 ao = ambient;
+    u32 hi = (u  <<  0)|
+             (v  <<  8)|
+             (ao << 16);
     if (vertex) { *vertex = ((u64) lo) | ((u64) hi << 32); }
 
     /* success */
@@ -442,56 +452,188 @@ static int __ft_vertex_ao(u8 side1, u8 side2, u8 corner, u8 *ao) {
 }
 
 
-static int __ft_cube_face(u8 x, u8 y, u8 z, u8 u, u8 v, u8 f, u8 ao, u64 *vrt, u16 *ind, u32 off) {
-    /* vertices... */
+/* Face vertices:
+ *
+ * [3]----[2]
+ *  |      |
+ *  |      |
+ *  |      |
+ * [0]----[1]
+ *
+ * > [0] : { .x = 0.0, .y = 0.0, .z = 0.0 }
+ * > [1] : { .x = 1.0, .y = 0.0, .z = 0.0 }
+ * > [2] : { .x = 1.0, .y = 1.0, .z = 0.0 }
+ * > [3] : { .x = 0.0, .y = 1.0, .z = 0.0 }
+ *
+ *
+ * Face incides:
+ * > [0] : { 0, 1, 2 }
+ * > [1] : { 2, 3, 0 }
+ * > { 0, 1, 2, 3 }
+ *
+ *
+ * Cube vertices:
+ *
+ *    [7]-----[6]
+ *    /|      /|
+ *   / |     / |
+ * [3]-+---[2] |
+ *  | [4]---+-[5]
+ *  | /     | /
+ *  |/      |/
+ * [0]-----[1]
+ *
+ * > [0] : { .x = 0.0, .y = 0.0, .z = 0.0 }
+ * > [1] : { .x = 1.0, .y = 0.0, .z = 0.0 }
+ * > [2] : { .x = 1.0, .y = 1.0, .z = 0.0 }
+ * > [3] : { .x = 0.0, .y = 1.0, .z = 0.0 }
+ * > [4] : { .x = 0.0, .y = 0.0, .z = 1.0 }
+ * > [5] : { .x = 1.0, .y = 0.0, .z = 1.0 }
+ * > [6] : { .x = 1.0, .y = 1.0, .z = 1.0 }
+ * > [7] : { .x = 0.0, .y = 1.0, .z = 1.0 }
+ *
+ *
+ * Cube indices:
+ *
+ * 1. NORTH:
+ * > [0] : { 1, 0, 3 }
+ * > [1] : { 1, 3, 2 }
+ * > { 1, 0, 3, 2 }
+ *
+ * 2. SOUTH:
+ * > [0] : { 4, 5, 6 }
+ * > [1] : { 4, 6, 7 }
+ * > { 4, 5, 6, 7 }
+ *
+ * 3. WEST:
+ * > [0] : { 0, 4, 7 }
+ * > [1] : { 0, 7, 3 }
+ * > { 0, 4, 7, 3 }
+ *
+ * 4. EAST:
+ * > [0] : { 5, 1, 2 }
+ * > [1] : { 5, 2, 6 }
+ * > { 5, 1, 2, 6 }
+ *
+ * 5. DOWN:
+ * > [0] : { 4, 5, 1 }
+ * > [1] : { 4, 1, 0 }
+ * > { 4, 5, 1, 0 }
+ *
+ * 6. TOP:
+ * > [0] : { 2, 3, 7 }
+ * > [1] : { 2, 7, 6 }
+ * > { 2, 3, 7, 6 }
+ *
+ * */
+static int __ft_cube_face(struct chunk_s *chunk, u8 x, u8 y, u8 z, u8 u, u8 v, u8 f, u64 *vrt, u16 *ind, u8 *ao, u32 off) {
+    /* null-check */
+    if (!chunk) { return (0); }
     if (!vrt) { return (0); }
-    switch (f) {
-        case (FT_FACE_NORTH): {
-            __ft_vertex(x + 1, y + 0, z + 0, f, u + 0, v + 1, ao, &vrt[0]);
-            __ft_vertex(x + 0, y + 0, z + 0, f, u + 1, v + 1, ao, &vrt[1]);
-            __ft_vertex(x + 1, y + 1, z + 0, f, u + 0, v + 0, ao, &vrt[2]);
-            __ft_vertex(x + 0, y + 1, z + 0, f, u + 1, v + 0, ao, &vrt[3]);
-        } break;
-        case (FT_FACE_SOUTH): {
-            __ft_vertex(x + 0, y + 0, z + 1, f, u + 0, v + 1, ao, &vrt[0]);
-            __ft_vertex(x + 1, y + 0, z + 1, f, u + 1, v + 1, ao, &vrt[1]);
-            __ft_vertex(x + 0, y + 1, z + 1, f, u + 0, v + 0, ao, &vrt[2]);
-            __ft_vertex(x + 1, y + 1, z + 1, f, u + 1, v + 0, ao, &vrt[3]);
-        } break;
-        case (FT_FACE_WEST): {
-            __ft_vertex(x + 0, y + 0, z + 0, f, u + 0, v + 1, ao, &vrt[0]);
-            __ft_vertex(x + 0, y + 0, z + 1, f, u + 1, v + 1, ao, &vrt[1]);
-            __ft_vertex(x + 0, y + 1, z + 0, f, u + 0, v + 0, ao, &vrt[2]);
-            __ft_vertex(x + 0, y + 1, z + 1, f, u + 1, v + 0, ao, &vrt[3]);
-        } break;                                            
-        case (FT_FACE_EAST): {                              
-            __ft_vertex(x + 1, y + 0, z + 1, f, u + 0, v + 1, ao, &vrt[0]);
-            __ft_vertex(x + 1, y + 0, z + 0, f, u + 1, v + 1, ao, &vrt[1]);
-            __ft_vertex(x + 1, y + 1, z + 1, f, u + 0, v + 0, ao, &vrt[2]);
-            __ft_vertex(x + 1, y + 1, z + 0, f, u + 1, v + 0, ao, &vrt[3]);
-        } break;
-        case (FT_FACE_DOWN): {
-            __ft_vertex(x + 0, y + 0, z + 0, f, u + 0, v + 1, ao, &vrt[0]);
-            __ft_vertex(x + 1, y + 0, z + 0, f, u + 1, v + 1, ao, &vrt[1]);
-            __ft_vertex(x + 0, y + 0, z + 1, f, u + 0, v + 0, ao, &vrt[2]);
-            __ft_vertex(x + 1, y + 0, z + 1, f, u + 1, v + 0, ao, &vrt[3]);
-        } break;                                            
-        case (FT_FACE_TOP): {                               
-            __ft_vertex(x + 0, y + 1, z + 1, f, u + 0, v + 1, ao, &vrt[0]);
-            __ft_vertex(x + 1, y + 1, z + 1, f, u + 1, v + 1, ao, &vrt[1]);
-            __ft_vertex(x + 0, y + 1, z + 0, f, u + 0, v + 0, ao, &vrt[2]);
-            __ft_vertex(x + 1, y + 1, z + 0, f, u + 1, v + 0, ao, &vrt[3]);
-        } break;
-    }
-
-    /* indices... */
     if (!ind) { return (0); }
-    ind[0] = off + 0;
-    ind[1] = off + 1;
-    ind[2] = off + 2;
-    ind[3] = off + 3;
-    ind[4] = off + 2;
-    ind[5] = off + 1;
+
+    /* pre-define 'vertices' array of vectors */
+    const vec3 vertices[8] = {
+        [0] = { .x = 0.0, .y = 0.0, .z = 0.0 },
+        [1] = { .x = 1.0, .y = 0.0, .z = 0.0 },
+        [2] = { .x = 1.0, .y = 1.0, .z = 0.0 },
+        [3] = { .x = 0.0, .y = 1.0, .z = 0.0 },
+        [4] = { .x = 0.0, .y = 0.0, .z = 1.0 },
+        [5] = { .x = 1.0, .y = 0.0, .z = 1.0 },
+        [6] = { .x = 1.0, .y = 1.0, .z = 1.0 },
+        [7] = { .x = 0.0, .y = 1.0, .z = 1.0 }, };
+
+    /* pre-define 'texcoord' array of vectors */
+    const vec2 texcoord[4] = {
+        [0] = { .x = 1.0, .y = 1.0 },
+        [1] = { .x = 0.0, .y = 1.0 },
+        [2] = { .x = 0.0, .y = 0.0 },
+        [3] = { .x = 1.0, .y = 0.0 }, };
+
+    /* pre-define 'normals' array of vectors */
+    const vec3 normals[6] = {
+        [FT_FACE_NORTH] = {  0.0,  0.0, -1.0 },
+        [FT_FACE_SOUTH] = {  0.0,  0.0,  1.0 },
+        [FT_FACE_WEST]  = { -1.0,  0.0,  0.0 },
+        [FT_FACE_EAST]  = {  1.0,  0.0,  0.0 },
+        [FT_FACE_DOWN]  = {  0.0, -1.0,  0.0 },
+        [FT_FACE_TOP]   = {  0.0,  1.0,  0.0 }, };
+
+    /* pre-define 'order' 2D-array of integers */
+    const u8 order[6][4] = {
+        [FT_FACE_NORTH] = { 1, 0, 3, 2 },
+        [FT_FACE_SOUTH] = { 4, 5, 6, 7 },
+        [FT_FACE_WEST]  = { 0, 4, 7, 3 },
+        [FT_FACE_EAST]  = { 5, 1, 2, 6 },
+        [FT_FACE_DOWN]  = { 1, 0, 3, 2 },
+        [FT_FACE_TOP]   = { 2, 3, 7, 6 }, };
+
+    /* pre-define 'order' 2D-array of integers */
+    const u8 tangent[6][2] = {
+        [FT_FACE_NORTH] = { 0, 1 },
+        [FT_FACE_SOUTH] = { 0, 1 },
+        [FT_FACE_WEST]  = { 1, 2 },
+        [FT_FACE_EAST]  = { 1, 2 },
+        [FT_FACE_DOWN]  = { 0, 2 },
+        [FT_FACE_TOP]   = { 0, 2 }, };
+
+    /* set 'vrt' vertices */
+    for (size_t i = 0; i < 4; i++) {
+        /* get 'vertex's positions */
+        vec3 p = vertices[order[f][i]];
+        int p2[3] = { p.x > 0.5,
+                      p.y > 0.5,
+                      p.z > 0.5 };
+        p.x += x;
+        p.y += y;
+        p.z += z;
+        
+        /* get 'vertex's texcoord */
+        vec2 t = texcoord[i];
+        t.x += u;
+        t.y += v;
+
+        /* get 'vertex's normals */
+        vec3 n = normals[f];
+
+        int a1 = tangent[f][0],
+            a2 = tangent[f][1];
+        int d1 = p2[a1] ? 1 : -1,
+            d2 = p2[a2] ? 1 : -1;
+
+        int s1o[3] = { n.x, n.y, n.z };
+        int s2o[3] = { n.x, n.y, n.z };
+        int c1o[3] = { n.x, n.y, n.z };
+        s1o[a1] += d1; s2o[a2] += d2;
+        c1o[a1] += d1; c1o[a2] += d2;
+
+        /* get blocks around */
+        u32 s1 = 0, s2 = 0, c1 = 0;
+        ft_chunk_get(chunk, x + s1o[0], y + s1o[1], z + s1o[2], &s1);
+        ft_chunk_get(chunk, x + s2o[0], y + s2o[1], z + s2o[2], &s2);
+        ft_chunk_get(chunk, x + c1o[0], y + c1o[1], z + c1o[2], &c1);
+
+        /* get ambient occulusion */
+        __ft_vertex_ao(BLOCKS[s1].type == FT_BLOCK_TYPE_SOLID,
+                       BLOCKS[s2].type == FT_BLOCK_TYPE_SOLID,
+                       BLOCKS[c1].type == FT_BLOCK_TYPE_SOLID, &ao[i]);
+
+        /* get 'vertex'... */
+        u64 vertex = 0;
+        __ft_vertex(p, t, n, ao[i], &vertex);
+
+        /* return 'vertex' to 'vrt' */
+        vrt[i] = vertex;
+    }
+    
+    /* set 'ind' indices */
+    if (ao[0] + ao[2] >= ao[1] + ao[3]) {
+        ind[0] = off + 0; ind[1] = off + 1; ind[2] = off + 2;
+        ind[3] = off + 0; ind[4] = off + 2; ind[5] = off + 3;
+    } else {
+        ind[0] = off + 0; ind[1] = off + 1; ind[2] = off + 3;
+        ind[3] = off + 1; ind[4] = off + 2; ind[5] = off + 3;
+    }
 
     /* success */
     return (1);
@@ -897,15 +1039,12 @@ static int __ft_chunk_mesh_bake(struct chunk_data_s *self, struct chunk_s *chunk
             block.texcoord(&block, &texcoord, f);
             u = texcoord.x;
             v = texcoord.y;
-
-            /* get 'ao' */
-            u8 ao = 0;
-            __ft_vertex_ao(0, 0, 0, &ao);
             
             /* get 'vertices' and 'indices' */
             u64 vertices[4] = { 0 };
             u16  indices[6] = { 0 };
-            __ft_cube_face(x, y, z, u, v, f, ao, vertices, indices, self->v[type].cnt);
+            u8   ambient[4] = { 0 };
+            __ft_cube_face(chunk, x, y, z, u, v, f, vertices, indices, ambient, self->v[type].cnt);
             
             /* push 'vertices' */
             __ft_pushv(&self->v[type].arr,
