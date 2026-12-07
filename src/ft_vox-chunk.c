@@ -50,10 +50,6 @@ static int __ft_chunk_blocks_alloc(u32 **);
 
 static int __ft_chunk_blocks_free(u32 *);
 
-static int __ft_chunk_volume_alloc(f32 **);
-
-static int __ft_chunk_volume_free(f32 *);
-
 /* 'data' func. */
 
 static int __ft_chunk_data_alloc(struct chunk_data_s *);
@@ -125,9 +121,6 @@ extern int ft_chunk_delete(struct chunk_s *self) {
 
     /* release 'data' */
     __ft_chunk_data_free(&self->data);
-
-    /* release 'volume' */
-    __ft_chunk_volume_free(self->volume);
 
     /* release 'blocks' */
     __ft_chunk_blocks_free(self->blocks);
@@ -273,12 +266,6 @@ extern int ft_chunk_alloc(struct chunk_s *self) {
 
     /* create 'blocks' */
     if (!__ft_chunk_blocks_alloc(&self->blocks)) {
-        ft_chunk_delete(self);
-        return (0);
-    }
-
-    /* create 'volume' */
-    if (!__ft_chunk_volume_alloc(&self->volume)) {
         ft_chunk_delete(self);
         return (0);
     }
@@ -742,32 +729,6 @@ static int __ft_chunk_blocks_free(u32 *self) {
 }
 
 
-static int __ft_chunk_volume_alloc(f32 **self) {
-    if (!self) { return (0); }
-
-    /* alloc. 'volume' */
-    f32 *volume = (f32 *) calloc(FT_CHUNK_SIZE.x * FT_CHUNK_SIZE.z, sizeof(f32));
-    if (!volume) { return (0); }
-
-    /* return 'self' */
-    *self = volume;
-
-    /* success */
-    return (1);
-}
-
-
-static int __ft_chunk_volume_free(f32 *self) {
-    if (!self) { return (0); }
-
-    /* release 'self' */
-    free(self);
-
-    /* success */
-    return (1);
-}
-
-
 static int __ft_chunk_data_alloc(struct chunk_data_s *self) {
     /* null-check */
     if (!self) { return (0); }
@@ -886,10 +847,10 @@ static int __ft_chunk_mesh_render_t(struct chunk_mesh_s *self, struct chunk_s *c
     mat4 u_model = alg_mat4trans(trans);
 
     /* configure shader */
-    ft_shader_bind(STATE.gfx.trans);
-    ft_shader_uniform(STATE.gfx.trans, "u_proj", FT_UNIFORM_MATRIX4, &STATE.gfx.proj);
-    ft_shader_uniform(STATE.gfx.trans, "u_view", FT_UNIFORM_MATRIX4, &STATE.gfx.view);
-    ft_shader_uniform(STATE.gfx.trans, "u_model", FT_UNIFORM_MATRIX4, &u_model);
+    ft_shader_bind(STATE.gfx.block);
+    ft_shader_uniform(STATE.gfx.block, "u_proj", FT_UNIFORM_MATRIX4, &STATE.gfx.proj);
+    ft_shader_uniform(STATE.gfx.block, "u_view", FT_UNIFORM_MATRIX4, &STATE.gfx.view);
+    ft_shader_uniform(STATE.gfx.block, "u_model", FT_UNIFORM_MATRIX4, &u_model);
 
     /* draw-call */
     glBindVertexArray(self->vao[FT_BLOCK_TYPE_TRANS]);
@@ -922,10 +883,10 @@ static int __ft_chunk_mesh_render_s(struct chunk_mesh_s *self, struct chunk_s *c
     mat4 u_model = alg_mat4trans(trans);
 
     /* configure shader */
-    ft_shader_bind(STATE.gfx.solid);
-    ft_shader_uniform(STATE.gfx.solid, "u_proj", FT_UNIFORM_MATRIX4, &STATE.gfx.proj);
-    ft_shader_uniform(STATE.gfx.solid, "u_view", FT_UNIFORM_MATRIX4, &STATE.gfx.view);
-    ft_shader_uniform(STATE.gfx.solid, "u_model", FT_UNIFORM_MATRIX4, &u_model);
+    ft_shader_bind(STATE.gfx.block);
+    ft_shader_uniform(STATE.gfx.block, "u_proj", FT_UNIFORM_MATRIX4, &STATE.gfx.proj);
+    ft_shader_uniform(STATE.gfx.block, "u_view", FT_UNIFORM_MATRIX4, &STATE.gfx.view);
+    ft_shader_uniform(STATE.gfx.block, "u_model", FT_UNIFORM_MATRIX4, &u_model);
 
     /* draw-call */
     glBindVertexArray(self->vao[FT_BLOCK_TYPE_SOLID]);
@@ -1035,25 +996,53 @@ static int __ft_chunk_mesh_bake(struct chunk_data_s *self, struct chunk_s *chunk
         enum block_type_e type = block.type;
         switch (type) {
 
+            case (FT_BLOCK_TYPE_TRANS): {
+
+                for (enum side_e side = 0; side < 6; side++) {
+                    /* skip cases */
+                    if (blocks[side].id == block.id) { continue; }
+                    if (blocks[side].type == FT_BLOCK_TYPE_SOLID) {
+                        continue;
+                    }
+                    
+                    /* get 'face' */
+                    struct block_face_s face = { 0 };
+                    __ft_cube_face(&block, chunk, position, &face, side, self->v[type].cnt);
+                    
+                    /* push 'face' */
+                    __ft_pushv(&self->v[type].arr,
+                               &self->v[type].cnt,
+                               &self->v[type].cap,
+                               face.v, countof(face.v));
+
+                    __ft_pushi(&self->i[type].arr,
+                               &self->i[type].cnt,
+                               &self->i[type].cap,
+                               face.i, countof(face.i));
+                }
+
+            } break;
+
             case (FT_BLOCK_TYPE_SOLID): {
 
                 for (enum side_e side = 0; side < 6; side++) {
+                    /* skip cases */
+                    if (blocks[side].type == type) { continue; }
+                    
                     /* get 'face' */
                     struct block_face_s face = { 0 };
-                    if (blocks[side].type != type) {
-                        __ft_cube_face(&block, chunk, position, &face, side, self->v[type].cnt);
-                        
-                        /* push 'face' */
-                        __ft_pushv(&self->v[type].arr,
-                                   &self->v[type].cnt,
-                                   &self->v[type].cap,
-                                   face.v, countof(face.v));
+                    __ft_cube_face(&block, chunk, position, &face, side, self->v[type].cnt);
+                    
+                    /* push 'face' */
+                    __ft_pushv(&self->v[type].arr,
+                               &self->v[type].cnt,
+                               &self->v[type].cap,
+                               face.v, countof(face.v));
 
-                        __ft_pushi(&self->i[type].arr,
-                                   &self->i[type].cnt,
-                                   &self->i[type].cap,
-                                   face.i, countof(face.i));
-                    }
+                    __ft_pushi(&self->i[type].arr,
+                               &self->i[type].cnt,
+                               &self->i[type].cap,
+                               face.i, countof(face.i));
                 }
 
             } break;

@@ -101,15 +101,11 @@ struct state_s {
 
     /* 'gfx' : global graphics objects */
     struct {
-        /* 'solid' : solid blocks shader */
+        /* 'solid' : blocks shader */
         struct
-        shader_s *solid;
+        shader_s *block;
 
-        /* 'trans' : transparent blocks shader */
-        struct
-        shader_s *trans;
-
-        /* 'water' : liquid blocks shader */
+        /* 'water' : liquid shader */
         struct
         shader_s *water;
 
@@ -541,9 +537,6 @@ struct chunk_s {
 
     /* 'blocks' : array of blocks */
     u32 *blocks;
-
-    /* 'volume' : array of [-1.0, 1.0] values */
-    f32 *volume;
 
     /* 'atoms' : chunk atoms */
     struct {

@@ -167,6 +167,7 @@ extern int ft_world_render(struct world_s *self) {
     }
     
     /* render : 'trans' */
+    __ft_world_order(self, __ft_world_cmp_btf);
     for (int i = 0; i < size; i++) {
         struct
         chunk_s *chunk = self->chunks[self->order[i]];

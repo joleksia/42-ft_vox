@@ -39,7 +39,7 @@ static int ft_player_create(struct entity_s *self) {
 
     /* create 'camera' */
     player->camera = (struct camera_s) {
-        .position = alg_vec3(0.0, 0.0, 0.0),
+        .position = alg_vec3(0.0, 8.0, 0.0),
         .rotation = alg_vec3(0.0, 0.0, -1.0),
         .direction = alg_vec3(0.0, 0.0, -90.0),
         .up = alg_vec3(0.0, 1.0, 0.0),
@@ -178,23 +178,13 @@ int main(int ac, char **av) {
 
     /* create 'shader's */
 
-    if (ft_shader_create(&STATE.gfx.solid)) {
-        FILE *fp_vertex_glsl = fopen("src/glsl/vsolid.glsl", "rb");
-        ft_shader_load(STATE.gfx.solid, fp_vertex_glsl, FT_SHADER_VERTEX);
+    if (ft_shader_create(&STATE.gfx.block)) {
+        FILE *fp_vertex_glsl = fopen("src/glsl/vblock.glsl", "rb");
+        ft_shader_load(STATE.gfx.block, fp_vertex_glsl, FT_SHADER_VERTEX);
         fclose(fp_vertex_glsl);
         
-        FILE *fp_fragment_glsl = fopen("src/glsl/fsolid.glsl", "rb");
-        ft_shader_load(STATE.gfx.solid, fp_fragment_glsl, FT_SHADER_FRAGMENT);
-        fclose(fp_fragment_glsl);
-    }
-
-    if (ft_shader_create(&STATE.gfx.trans)) {
-        FILE *fp_vertex_glsl = fopen("src/glsl/vtrans.glsl", "rb");
-        ft_shader_load(STATE.gfx.trans, fp_vertex_glsl, FT_SHADER_VERTEX);
-        fclose(fp_vertex_glsl);
-        
-        FILE *fp_fragment_glsl = fopen("src/glsl/ftrans.glsl", "rb");
-        ft_shader_load(STATE.gfx.trans, fp_fragment_glsl, FT_SHADER_FRAGMENT);
+        FILE *fp_fragment_glsl = fopen("src/glsl/fblock.glsl", "rb");
+        ft_shader_load(STATE.gfx.block, fp_fragment_glsl, FT_SHADER_FRAGMENT);
         fclose(fp_fragment_glsl);
     }
 
@@ -264,8 +254,7 @@ int main(int ac, char **av) {
     /* unload OpenGL */
 
     ft_sampler_delete(STATE.gfx.atlas1);
-    ft_shader_delete(STATE.gfx.solid);
-    ft_shader_delete(STATE.gfx.trans);
+    ft_shader_delete(STATE.gfx.block);
     ft_shader_delete(STATE.gfx.water);
 
     /* unload input objects */
