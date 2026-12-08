@@ -458,7 +458,7 @@ struct block_s {
     int (*aabb) (struct block_s *, struct aabb_s *, vec3);
 
     /* 'texcoord' : method returning texture coordinates of this block */
-    int (*texcoord) (struct block_s *, vec2 *, enum side_e);
+    int (*texcoord) (struct block_s *, ivec2 *, enum side_e);
 };
 
 extern struct block_s BLOCKS[INT16_MAX];
@@ -578,8 +578,6 @@ extern int ft_chunk_alloc(struct chunk_s *);
 
 extern int ft_chunk_get(struct chunk_s *, int, int, int, u32 *);
 
-extern int ft_chunk_get_near(struct chunk_s *, int, int, int, u32 *);
-
 extern int ft_chunk_set(struct chunk_s *, int, int, int, int);
 
 /* pipeline func. */
@@ -596,6 +594,7 @@ extern int ft_chunk_mesh_upload(struct chunk_s *);
 # define FT_RENDER_DISTANCE ((ivec3) { .x = 8,\
                                        .y = 8,\
                                        .z = 8 } )
+#
 # define FT_RENDER_DIAMETER ((ivec3) { .x = FT_RENDER_DISTANCE.x * 2 + 1,\
                                        .y = FT_RENDER_DISTANCE.y * 2 + 1,\
                                        .z = FT_RENDER_DISTANCE.z * 2 + 1 } )
