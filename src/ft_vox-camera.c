@@ -1,6 +1,6 @@
 #include "ft_vox.h"
 
-extern vec3 ft_camera_move(struct camera_s *self, struct keyboard_s *keyboard, const float value) {
+extern vec3 ft_camera_move(struct camera_s *self, struct keyboard_s *keyboard, f32 value) {
     /* get 'input' inputs */
     u8 *key= keyboard->current;
 
@@ -11,6 +11,7 @@ extern vec3 ft_camera_move(struct camera_s *self, struct keyboard_s *keyboard, c
     ) {
         i8 input = key[SDL_SCANCODE_D] -
                    key[SDL_SCANCODE_A];
+
         lr = alg_vec3cross(self->rotation, self->up);
         lr = alg_vec3norm(lr);
         lr = alg_vec3muls(lr, input * value);
@@ -23,6 +24,7 @@ extern vec3 ft_camera_move(struct camera_s *self, struct keyboard_s *keyboard, c
     ) {
         i8 input = key[SDL_SCANCODE_SPACE] -
                    key[SDL_SCANCODE_LSHIFT];
+
         td = self->up;
         td = alg_vec3muls(td, input * value);
     }
@@ -35,22 +37,19 @@ extern vec3 ft_camera_move(struct camera_s *self, struct keyboard_s *keyboard, c
         i8 input = key[SDL_SCANCODE_W] -
                    key[SDL_SCANCODE_S];
 
-        double sy = sin(alg_deg2rad(self->direction.z)),
-               cy = cos(alg_deg2rad(self->direction.z));
-        fb = alg_vec3(cy, 0.0f, sy);
+        fb = self->rotation;
         fb = alg_vec3muls(fb, input * value);
     }
 
     /* success */
-    vec3 move = alg_vec3add(lr, td);
-         move = alg_vec3add(fb, move);
+    vec3 move = alg_vec3add(alg_vec3add(lr, td), fb);
     vec3 norm = alg_vec3norm(move);
          norm = alg_vec3muls(norm, value);
     return (alg_vec3add(self->position, norm));
 }
 
 
-extern vec3 ft_camera_rotate(struct camera_s *self, struct mouse_s *mouse, const float value) {
+extern vec3 ft_camera_rotate(struct camera_s *self, struct mouse_s *mouse, f32 value) {
     /* apply 'offset' to 'direction' */
     self->direction.z += mouse->position.delta.x * value; /* yaw */
     self->direction.y -= mouse->position.delta.y * value; /* pitch */
@@ -73,25 +72,61 @@ extern vec3 ft_camera_rotate(struct camera_s *self, struct mouse_s *mouse, const
 }
 
 
-extern int ft_camera_matrix(struct camera_s *self, mat4 *proj, mat4 *view) {
+extern int ft_camera_set_position(struct camera_s *self, const vec3 value) {
     /* null-check */
     if (!self) { return (0); }
 
-    /* get 'Window's 'size' */
-    vec2 size = { 0 };
-    ft_window_get_size(STATE.window, (int *) &size.x, (int *) &size.y);
+    /* set 'position' */
+    self->position = value;
 
-    /* get 'proj' matrix */
-    if (proj) {
-        *proj = alg_mat4persp(alg_deg2rad(self->fieldOfView), size.x / size.y, 0.001f, 65536.0f);
-    }
+    /* success */
+    return (1);
+}
 
-    /* get 'view' matrix */
-    if (view) {
-        vec3 v_target = alg_vec3add(self->position,
-                                    self->rotation);
-        *view = alg_mat4lookat(self->position, v_target, self->up);
-    }
+
+extern int ft_camera_set_rotation(struct camera_s *self, const vec3 value) {
+    /* null-check */
+    if (!self) { return (0); }
+
+    /* set 'rotation' */
+    self->rotation = value;
+
+    /* success */
+    return (1);
+}
+
+
+extern int ft_camera_set_aspect(struct camera_s *self, const f32 width, const f32 height) {
+    /* null-check */
+    if (!self) { return (0); }
+
+    /* set 'aspectRatio' */
+    self->aspectRatio = width / height;
+
+    /* success */
+    return (1);
+}
+
+
+extern int ft_camera_set_field_of_view(struct camera_s *self, const f32 value) {
+    /* null-check */
+    if (!self) { return (0); }
+
+    /* set 'fieldOfView' */
+    self->fieldOfView = value;
+
+    /* success */
+    return (1);
+}
+
+
+extern int ft_camera_set_near_far_plane(struct camera_s *self, const f32 near, const f32 far) {
+    /* null-check */
+    if (!self) { return (0); }
+
+    /* set 'near' and 'far' planes */
+    self->nearPlane = near;
+    self->farPlane  = far;
 
     /* success */
     return (1);

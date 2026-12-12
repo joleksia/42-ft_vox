@@ -1,9 +1,6 @@
 #include "ft_vox.h"
 
-extern int ft_sampler_create(struct sampler_s **self, const char *path) {
-    /* null-check */
-    if (!self) { return (0); }
-
+extern struct sampler_s *ft_sampler_create(const char *path) {
     /* alloc. 'sampler' */
     struct sampler_s *sampler = (struct sampler_s *) calloc(1, sizeof(struct sampler_s));
     if (!sampler) { return (0); }
@@ -33,11 +30,8 @@ extern int ft_sampler_create(struct sampler_s **self, const char *path) {
     /* release 'image' */
     free(image);
 
-    /* return 'self' */
-    *self = sampler;
-
-    /* success */
-    return (1);
+    /* return 'sampler' */
+    return (sampler);
 }
 
 

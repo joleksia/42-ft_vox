@@ -44,10 +44,7 @@ static GLint __ft_read_file(FILE *file, char **cstr, size_t *size) {
 
 /* public API */
 
-extern int ft_shader_create(struct shader_s **self) {
-    /* null-check */
-    if (!self) { return (0); }
-
+extern struct shader_s *ft_shader_create(void) {
     /* alloc. 'shader' */
     struct shader_s *shader = (struct shader_s *) calloc(1, sizeof(struct shader_s));
     if (!shader) { return (0); }
@@ -60,11 +57,8 @@ extern int ft_shader_create(struct shader_s **self) {
         shader->pipeline[i] = glCreateShader(FT_VOX_SHADER_MAPPING[i]);
     }
 
-    /* return 'self' */
-    *self = shader;
-
-    /* success */
-    return (1);
+    /* return 'shader' */
+    return (shader);
 }
 
 

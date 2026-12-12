@@ -2,10 +2,7 @@
 
 /* public API */
 
-extern int ft_window_create(struct window_s **self, const char *title, const size_t width, const size_t height) {
-    /* null-check */
-    if (!self) { return (0); }
-
+extern struct window_s *ft_window_create(const char *title, const size_t width, const size_t height) {
     /* alloc. 'window' */
     struct
     window_s *window = (struct window_s *) malloc(sizeof(struct window_s));
@@ -35,17 +32,18 @@ extern int ft_window_create(struct window_s **self, const char *title, const siz
     glld_loader(0, (glld_loader_t) SDL_GL_GetProcAddress);
 
     /* configure OpenGL */
-    SDL_GL_SetSwapInterval(window->flags.vsync);
+    SDL_GL_SetSwapInterval(1);
     
     glEnable(GL_MULTISAMPLE);
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_CULL_FACE);
 
-    /* return 'self' */
-    *self = window;
+    /* configure 'window's attributes */
+    window->size.x = width;
+    window->size.y = height;
 
-    /* success */
-    return (1);
+    /* return 'window' */
+    return (window);
 }
 
 
@@ -86,9 +84,21 @@ extern int ft_window_poll_events(struct window_s *self) {
     SDL_GL_SetSwapInterval(self->flags.vsync);
 
     /* sync input objects */
-    ft_keyboard_sync(STATE.input.keyboard);
-    ft_mouse_sync(STATE.input.mouse);
+  
+    struct
+    time_s *time = STATE.time;
+    if (!time) { return (0); }
     ft_time_sync(STATE.time);
+   
+    struct
+    keyboard_s *keyboard = STATE.input.keyboard;
+    if (!keyboard) { return (0); }
+    ft_keyboard_sync(STATE.input.keyboard);
+    
+    struct
+    mouse_s *mouse = STATE.input.mouse;
+    if (!mouse) { return (0); }
+    ft_mouse_sync(STATE.input.mouse);
 
     /* poll events */
     SDL_Event event = { 0 };
@@ -97,33 +107,35 @@ extern int ft_window_poll_events(struct window_s *self) {
             case (SDL_QUIT): { self->flags.close = 1; } break;
 
             case (SDL_MOUSEMOTION): {
-                STATE.input.mouse->position.previous = STATE.input.mouse->position.current;
-                STATE.input.mouse->position.current = alg_vec2(event.motion.x,
+                mouse->position.previous = mouse->position.current;
+                mouse->position.current = alg_vec2(event.motion.x,
                                                    event.motion.y);
 
-                if (STATE.input.mouse->locked) {
+                if (mouse->locked) {
                     vec2 relative = alg_vec2(event.motion.xrel,
                                              event.motion.yrel);
-                    STATE.input.mouse->position.delta = alg_vec2add(STATE.input.mouse->position.delta, relative);
+                    mouse->position.delta = alg_vec2add(mouse->position.delta, relative);
                 }
             } break;
 
             case (SDL_MOUSEBUTTONUP):
             case (SDL_MOUSEBUTTONDOWN): {
                 u8 button = event.button.button;
-                STATE.input.mouse->input.current[button] = event.button.state;
+                mouse->input.current[button] = event.button.state;
             } break;
 
             case (SDL_KEYUP):
             case (SDL_KEYDOWN): {
                 SDL_Scancode code = event.key.keysym.scancode;
-                STATE.input.keyboard->current[code] = event.key.state;
+                keyboard->current[code] = event.key.state;
             } break;
 
             case (SDL_WINDOWEVENT): {
                 switch (event.window.event) {
                     case (SDL_WINDOWEVENT_RESIZED):
                     case (SDL_WINDOWEVENT_SIZE_CHANGED): {
+                        self->size.x = event.window.data1;
+                        self->size.y = event.window.data2;
                         glViewport(0, 0, event.window.data1,
                                          event.window.data2);
                     } break;

@@ -1,9 +1,6 @@
 #include "ft_vox.h"
 
-extern int ft_ecs_create(struct ecs_s **self, struct world_s *parent) {
-    /* null-check */
-    if (!self) { return (0); }
-
+extern struct ecs_s *ft_ecs_create(struct world_s *parent) {
     /* alloc. 'ecs' */
     struct ecs_s *ecs = (struct ecs_s *) calloc(1, sizeof(struct ecs_s));
     if (!ecs) { return (0); }
@@ -16,18 +13,15 @@ extern int ft_ecs_create(struct ecs_s **self, struct world_s *parent) {
     size_t capacity = 8;
     struct
     entity_s **data = (struct entity_s **) calloc(capacity, sizeof(struct entity_s *));
-    if (!data) { return (0); }
+    if (!data) { ft_ecs_delete(ecs); return (0); }
 
     /* return 'entities' */
     ecs->entities.data = data;
     ecs->entities.count = count;
     ecs->entities.capacity = capacity;
 
-    /* return 'self' */
-    *self = ecs;
-
     /* success */
-    return (1);
+    return (ecs);
     
 }
 
@@ -46,7 +40,9 @@ extern int ft_ecs_delete(struct ecs_s *self) {
         if (entity->delete) {
             entity->delete(entity);
         }
-        free(entity);
+
+        /* fallback */
+        else { free(entity); }
     }
 
     /* release 'entities' */
@@ -114,15 +110,6 @@ extern int ft_ecs_insert(struct ecs_s *self, struct entity_s *entity) {
         if (!self->entities.data[i]) {
             self->entities.data[i] = entity;
 
-            /* set 'entity' members */
-            entity->parent = self;
-            entity->id = i;
-
-            /* run 'create' */
-            if (entity->create) {
-                entity->create(entity);
-            }
-
             /* success */
             return (1);
         }
@@ -152,13 +139,7 @@ extern int ft_ecs_insert(struct ecs_s *self, struct entity_s *entity) {
 
     /* set 'entity' to 'count' index */
     entity->parent = self;
-    entity->id = self->entities.count;
     self->entities.data[self->entities.count++] = entity;
-            
-    /* run 'create' */
-    if (entity->create) {
-        entity->create(entity);
-    }
 
     /* success */
     return (1);

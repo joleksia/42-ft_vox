@@ -40,7 +40,6 @@ SRCS = $(MK_ROOT)src/deps.c				\
 	   $(MK_ROOT)src/ft_vox-shader.c	\
 	   $(MK_ROOT)src/ft_vox-sampler.c	\
 	   $(MK_ROOT)src/ft_vox-entity.c	\
-	   $(MK_ROOT)src/ft_vox-camera.c	\
 	   $(MK_ROOT)src/ft_vox-chunk.c		\
 	   $(MK_ROOT)src/ft_vox-world.c		\
 	   $(MK_ROOT)src/ft_vox-worldgen.c	\
@@ -70,6 +69,18 @@ all : $(TARGET)
 clean :
 	rm -f $(TARGET)
 	rm -f $(OBJS)
+
+
+.PHONY : submodules
+
+submodules:
+	git submodule update --init
+	git submodule foreach "git fetch origin && git merge origin/master"
+
+
+.PHONY : re
+
+re : clean all
 
 # ========
 

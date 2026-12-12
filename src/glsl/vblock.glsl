@@ -21,9 +21,9 @@ out float v_ambient;
 
 /* uniforms */
 
-uniform mat4 u_model;
-uniform mat4 u_proj;
-uniform mat4 u_view;
+uniform mat4 u_matrix_p = mat4(1.0);
+uniform mat4 u_matrix_v = mat4(1.0);
+uniform mat4 u_matrix_m = mat4(1.0);
 uniform float u_ambient_curve[4] = float[4](0.45, 0.65, 0.82, 1.0);
 
 /* constants */
@@ -73,5 +73,8 @@ void main() {
 
 
     /* set 'gl_Position' */
-    gl_Position = u_proj * u_view * u_model * vec4(v_position, 1.0);
+    gl_Position = u_matrix_p *
+                  u_matrix_v *
+                  u_matrix_m *
+                  vec4(v_position, 1.0);
 }

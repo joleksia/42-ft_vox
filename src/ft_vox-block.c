@@ -28,7 +28,7 @@ struct block_s BLOCK_DEFAULT = {
 #define FT_BLOCK_DEFINE(name) do { extern int ft_block_##name();\
                                               ft_block_##name(); } while (0)
 
-extern int ft_blocks_create(void) {
+extern int ft_block_create(void) {
    
     FT_BLOCK_DEFINE(air);
     FT_BLOCK_DEFINE(dirt);
@@ -42,6 +42,20 @@ extern int ft_blocks_create(void) {
 
     /* success */
     return (1);
+}
+
+
+extern struct block_s *ft_block_get(enum block_e id) {
+    /* check 'id' */
+    if (id <= FT_BLOCK_NULL)  { return (0); }
+    if (id >= FT_BLOCK_COUNT) { return (0); }
+
+    /* get 'block' */
+    struct
+    block_s *block = &BLOCKS[id];
+
+    /* return 'block' */
+    return (block);
 }
 
 /* static API */

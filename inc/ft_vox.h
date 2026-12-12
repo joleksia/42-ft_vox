@@ -52,74 +52,51 @@ typedef float f32;
 
 typedef double f64;
 
-/* Forward-Declare */
-
-struct state_s;
-
-struct window_s;
-
-struct keyboard_s;
-
-struct mouse_s;
-
-struct time_s;
-
-struct entity_s;
-
-struct ecs_s;
-
-struct shader_s;
-
-struct aabb_s;
-
-struct block_s;
-
-struct chunk_s;
-
-struct world_s;
-
 
 /* ft_vox-state.c */
 
 struct state_s {
-    /* 'window' : global window object */
+    /* 'window' : current window reference */
     struct
     window_s *window;
 
-    /* 'time' : global timing object */
+    /* 'world' : current world reference */
+    struct
+    world_s *world;
+
+    /* 'time' : time object */
     struct
     time_s *time;
 
-    /* 'input' : global input objects */
+    /* 'input' : input objects */
     struct {
+        /* 'keyboard' : keyboard input object */
         struct
         keyboard_s *keyboard;
         
+        /* 'mouse' : mouse input object */
         struct
         mouse_s *mouse;
     } input;
 
-    /* 'gfx' : global graphics objects */
+    /* 'gfx' : graphics objects */
     struct {
-        /* 'solid' : blocks shader */
+        /* shader objects */
         struct
-        shader_s *block;
+        shader_s *shader1, /* 'shader1' : voxel shader  */
+                 *shader2; /* 'shader2' : liquid shader */
 
-        /* 'water' : liquid shader */
+        /* sampler atlases */
         struct
-        shader_s *water;
+        sampler_s *atlas1, /* 'atlas1' : texture atlas of blocks */
+                  *atlas2, /* 'atlas2' : texture atlas of items (TODO) */
+                  *atlas3; /* 'atlas3' : texture atlas of text font (TODO) */
 
-        /* 'atlas1' : 2D texture atlas of blocks */
-        struct
-        sampler_s *atlas1;
-
-        mat4 proj; /* 'proj' : projection matrix */
-        mat4 view; /* 'view' : view matrix */
+        /* projection matrices */
+        mat4 matrix_p, /* 'matrix_p' : projection matrix */
+             matrix_v, /* 'matrix_v' : view matrix       */
+             matrix_m; /* 'matrix_m' : model matrix      */
     } gfx;
-
-    /* 'world' : current world */
-    struct
-    world_s *world;
 };
 
 
@@ -131,7 +108,9 @@ extern struct state_s STATE;
 struct window_s {
     void *window;
     void *context;
-
+    
+    ivec2 size;
+    
     struct {
         u8 close : 1;
         u8 vsync : 1;
@@ -139,7 +118,7 @@ struct window_s {
 };
 
 
-extern int ft_window_create(struct window_s **, const char *, const size_t, const size_t);
+extern struct window_s *ft_window_create(const char *, const size_t, const size_t);
 
 extern int ft_window_delete(struct window_s *);
 
@@ -147,23 +126,22 @@ extern int ft_window_poll_events(struct window_s *);
 
 extern int ft_window_get_size(struct window_s *, int *, int *);
 
+
 /* ft_vox-input.c */
     
-/* create 'keyboard_s' struct */
 struct keyboard_s {
     u8 current[SDL_NUM_SCANCODES];
     u8 previous[SDL_NUM_SCANCODES];
 };
 
 
-extern int ft_keyboard_create(struct keyboard_s **);
+extern struct keyboard_s *ft_keyboard_create(void);
 
 extern int ft_keyboard_delete(struct keyboard_s *);
 
 extern int ft_keyboard_sync(struct keyboard_s *);
 
 
-/* create 'mouse_s' struct */
 struct mouse_s {
     struct {
         vec2 current;
@@ -174,18 +152,21 @@ struct mouse_s {
         u8 current[8];
         u8 previous[8];
     } input;
-    u8 locked;
+    int locked;
 };
 
 
-extern int ft_mouse_create(struct mouse_s **);
+extern struct mouse_s *ft_mouse_create(void);
 
 extern int ft_mouse_delete(struct mouse_s *);
 
 extern int ft_mouse_sync(struct mouse_s *);
 
+extern int ft_mouse_get_locked(struct mouse_s *);
 
-/* create 'time_s' struct */
+extern int ft_mouse_set_locked(struct mouse_s *, int);
+
+
 struct time_s {
     double current;
     double previous;
@@ -193,7 +174,7 @@ struct time_s {
 };
 
 
-extern int ft_time_create(struct time_s **);
+extern struct time_s *ft_time_create(void);
 
 extern int ft_time_delete(struct time_s *);
 
@@ -203,18 +184,21 @@ extern int ft_time_sync(struct time_s *);
 /* ft_vox-entity.c */
 
 struct entity_s {
-    /* 'parent' : ecs_s-parent object */
+    /* 'parent' : parent reference */
     struct
     ecs_s *parent;
-
-    /* 'id' : ID of this entity, used for O(1) look-up into 'parent' */
-    size_t id;
-
-    /* methods used by this entity */
-    int (*create) (struct entity_s *);
+    
+    /* 'delete' : function called on entity's deletion */
     int (*delete) (struct entity_s *);
+
+    /* 'update' : function called on entity's update (main thread) */
     int (*update) (struct entity_s *);
+
+    /* 'render' : function called on entity's render */
     int (*render) (struct entity_s *);
+
+    /* 'data' : internal entity's data */
+    void *data;
 };
 
 
@@ -233,7 +217,7 @@ struct ecs_s {
 };
 
 
-extern int ft_ecs_create(struct ecs_s **, struct world_s *);
+extern struct ecs_s *ft_ecs_create(struct world_s *);
 
 extern int ft_ecs_delete(struct ecs_s *);
 
@@ -247,6 +231,7 @@ extern int ft_ecs_insert(struct ecs_s *, struct entity_s *);
 /* ft_vox-shader.c */
 
 enum shader_type_e {
+
     FT_SHADER_VERTEX = 0,
 
     FT_SHADER_TESS_CTRL = 1,
@@ -261,11 +246,13 @@ enum shader_type_e {
 
     /* ... */
 
-    FT_SHADER_TYPE_COUNT
+    FT_SHADER_TYPE_COUNT,
+
 };
 
 
 enum uniform_type_e {
+
     FT_UNIFORM_NONE = 0,
 
     FT_UNIFORM_INT1D,
@@ -289,7 +276,8 @@ enum uniform_type_e {
 
     /* ... */
 
-    FT_UNIFORM_TYPE_COUNT
+    FT_UNIFORM_TYPE_COUNT,
+
 };
 
 
@@ -308,7 +296,7 @@ struct shader_s {
 };
 
 
-extern int ft_shader_create(struct shader_s **);
+extern struct shader_s *ft_shader_create(void);
 
 extern int ft_shader_delete(struct shader_s *);
 
@@ -333,7 +321,7 @@ struct sampler_s {
 };
 
 
-extern int ft_sampler_create(struct sampler_s **, const char *);
+extern struct sampler_s *ft_sampler_create(const char *);
 
 extern int ft_sampler_delete(struct sampler_s *);
 
@@ -346,28 +334,18 @@ struct camera_s {
     /* 'position' : current camera position */
     vec3 position;
 
-    /* 'rotation' : current camera rotation target */
+    /* 'rotation' : current camera rotation */
     vec3 rotation;
 
-    /* 'direction' : internal camera direction vector:
-     *  > 'x' : roll, X-axis (default = 0.0f, unused)
-     *  > 'y' : pitch, Y-axis (default = 0.0f)
-     *  > 'z' : yaw, Z-axis (default = -90.0f)
-     * */
-    vec3 direction;
+    /* 'fieldOfView' : current field of view (in radians) */
+    f32 fieldOfView;
 
-    /* 'up' : camera's "up" vector (preferably: [0.0, 1.0, 0.0]) */
-    vec3 up;
+    /* 'nearPlane' : minimum visible space offset from "eyes" */
+    f32 nearPlane;
 
-    /* 'fieldOfView' : value in degrees of current field of view */
-    float fieldOfView;
+    /* 'farPlane' : maximum visible space offset from "eyes" */
+    f32 farPlane;
 };
-
-extern vec3 ft_camera_move(struct camera_s *, struct keyboard_s *, float);
-
-extern vec3 ft_camera_rotate(struct camera_s *, struct mouse_s *, float);
-
-extern int ft_camera_matrix(struct camera_s *, mat4 *, mat4 *);
 
 
 /* ft_vox-aabb.c */
@@ -388,6 +366,7 @@ struct aabb_s {
                                   .z = 16 } )
 
 enum side_e {
+    
     FT_NORTH = 0,
     FT_SOUTH = 1,
     FT_WEST = 2,
@@ -396,12 +375,15 @@ enum side_e {
     FT_TOP = 5,
 
     /* ... */
+
 };
 
 
 
 enum block_type_e {
+
     FT_BLOCK_TYPE_NULL = -1,
+    
     FT_BLOCK_TYPE_TRANS = 0,
     FT_BLOCK_TYPE_SOLID = 1,
     FT_BLOCK_TYPE_LIQUID = 2,
@@ -414,6 +396,7 @@ enum block_type_e {
 
 
 enum block_e {
+    
     FT_BLOCK_NULL = -1,
 
     FT_BLOCK_AIR = 0,
@@ -466,7 +449,8 @@ extern struct block_s BLOCKS[INT16_MAX];
 extern struct block_s BLOCK_DEFAULT;
 
 
-extern int ft_blocks_create(void);
+extern int ft_block_create(void);
+
 
 /* ft_vox-chunk.c */
 
@@ -562,7 +546,7 @@ struct chunk_s {
 
 /* basic func. */
 
-extern int ft_chunk_create(struct chunk_s **, struct world_s *, int, int, int);
+extern struct chunk_s *ft_chunk_create(struct world_s *, int, int, int);
 
 extern int ft_chunk_delete(struct chunk_s *);
 
@@ -576,9 +560,9 @@ extern int ft_chunk_alloc(struct chunk_s *);
 
 /* getters/setters func. */
 
-extern int ft_chunk_get(struct chunk_s *, int, int, int, u32 *);
+extern struct block_s *ft_chunk_get(struct chunk_s *, int, int, int);
 
-extern int ft_chunk_set(struct chunk_s *, int, int, int, int);
+extern int ft_chunk_set(struct chunk_s *, int, int, int, struct block_s *);
 
 /* pipeline func. */
 
@@ -639,7 +623,7 @@ struct world_s {
 
 /* basic func. */
 
-extern int ft_world_create(struct world_s **, const int);
+extern struct world_s *ft_world_create(const int);
 
 extern int ft_world_delete(struct world_s *);
 
@@ -649,9 +633,7 @@ extern int ft_world_render(struct world_s *);
 
 /* getter/setter func. */
 
-extern int ft_world_get(struct world_s *, int, int, int, struct chunk_s **);
-
-extern int ft_world_get_near(struct world_s *, int, int, int, struct chunk_s **);
+extern struct chunk_s *ft_world_get(struct world_s *, int, int, int);
 
 /* other func. */
 
@@ -671,7 +653,35 @@ extern int ft_world_out_of_bounds(struct world_s *, int, int, int);
 # define FT_UPSAMPLE ((ivec2) { FT_CHUNK_SIZE.x / FT_UPSAMPLE_STEP + 1,\
                                 FT_CHUNK_SIZE.y / FT_UPSAMPLE_STEP + 1 } )
 
-extern int ft_worldgen_generate(struct world_s *, struct chunk_s *);
+struct worldgen_s {
+    /* 'solid' : info. about solid block infill */
+    struct {
+        /* 'block' : main infill 'block' */
+        const struct
+        block_s *block;
+
+        /* 'min_y' : minimum Y-axis value (i.e. the deepest "ocean" point)
+         * 'max_y' : maximum Y-axis value (i.e. the highest "mountain" peek)
+         * */
+        const int min_y,
+                  max_y;
+    } solid;
+
+    /* 'liquid' : info. about liquid block infill */
+    struct {
+        /* 'block' : main infill 'block' */
+        const struct
+        block_s *block;
+
+        /* 'max_y' : maximum Y-axis value (i.e. "sea level") */
+        const int max_y;
+    } liquid;
+};
+
+extern const struct worldgen_s FT_PRESET_OVERWORLD;
+
+
+extern int ft_worldgen_generate(struct world_s *, struct chunk_s *, const struct worldgen_s *);
 
 /* ... */
 

@@ -14,18 +14,22 @@ static int __ft_world_order(struct world_s *, int (*)(const void *, const void *
 
 /* basic func. */
 
-extern int ft_world_create(struct world_s **self, const int seed) {
-    /* null-check */
-    if (!self) { return (0); }
-
+extern struct world_s *ft_world_create(const int seed) {
     /* alloc. 'world' */
     struct world_s *world = (struct world_s *) calloc(1, sizeof(struct world_s));
+    if (!world) { return (0); }
 
     /* alloc. 'ecs' */
-    if (!ft_ecs_create(&world->ecs, world)) { ft_world_delete(world); return (0); }
+    struct ecs_s *ecs = ft_ecs_create(world);
+    if (!ecs) {
+        ft_world_delete(world); return (0);
+    }
+    world->ecs = ecs;
 
     /* alloc 'pool' */
-    if (!thp_create(&world->pool, SDL_GetCPUCount() - 1)) { ft_world_delete(world); return (0); }
+    if (!thp_create(&world->pool, SDL_GetCPUCount() - 1)) {
+        ft_world_delete(world); return (0);
+    }
 
     /* alloc. 'chunks' */
     int size = FT_RENDER_DIAMETER.x *
@@ -38,11 +42,11 @@ extern int ft_world_create(struct world_s **self, const int seed) {
     /* store 'seed' */
     world->seed = seed;
 
-    /* return 'self' */
-    *self = world;
+    /* re-center the 'world' at [0, 0, 0] */
+    ft_world_center(world, alg_ivec3(0.0, 0.0, 0.0));
 
-    /* re-center the world at [0, 0, 0] */
-    return (ft_world_center(*self, alg_ivec3(0.0, 0.0, 0.0)));
+    /* return 'world' */
+    return (world);
 }
 
 
@@ -192,7 +196,7 @@ extern int ft_world_render(struct world_s *self) {
 
 /* getter/setter func. */
 
-extern int ft_world_get(struct world_s *self, int cx, int cy, int cz, struct chunk_s **result) {
+extern struct chunk_s *ft_world_get(struct world_s *self, int cx, int cy, int cz) {
     /* null-check */
     if (!self)  { return (0); }
     
@@ -207,14 +211,11 @@ extern int ft_world_get(struct world_s *self, int cx, int cy, int cz, struct chu
         (u32) cy >= (u32) FT_RENDER_DIAMETER.y ||
         (u32) cz >= (u32) FT_RENDER_DIAMETER.z
     ) {
-        *result = 0; return (0);
+        return (0);
     }
 
-    /* return 'result' */
-    if (result) { *result = self->chunks[FT_WORLD_3D_1D(cx, cy, cz)]; }
-
     /* success */
-    return (1);
+    return (self->chunks[FT_WORLD_3D_1D(cx, cy, cz)]);
 }
 
 
@@ -224,13 +225,14 @@ extern int ft_world_get_near(struct world_s *self, int x, int y, int z, struct c
 
     /* get the list of 'chunks' */
     struct
-    chunk_s *chunks[6] = { 0 };
-    ft_world_get(self, x,     y,     z - 1, &chunks[0]);
-    ft_world_get(self, x,     y,     z + 1, &chunks[1]);
-    ft_world_get(self, x - 1, y,     z,     &chunks[2]);
-    ft_world_get(self, x + 1, y,     z,     &chunks[3]);
-    ft_world_get(self, x,     y - 1, z,     &chunks[4]);
-    ft_world_get(self, x,     y + 1, z,     &chunks[5]);
+    chunk_s *chunks[6] = {
+        ft_world_get(self, x,     y,     z - 1),
+        ft_world_get(self, x,     y,     z + 1),
+        ft_world_get(self, x - 1, y,     z    ),
+        ft_world_get(self, x + 1, y,     z    ),
+        ft_world_get(self, x,     y - 1, z    ),
+        ft_world_get(self, x,     y + 1, z    ),
+    };
 
     /* copy 'chunks' to 'result' */
     if (result) { memcpy(result, chunks, sizeof(chunks)); }
@@ -388,7 +390,9 @@ static int __ft_world_load_chunks(struct world_s *self) {
             y = 0,
             z = 0;
         FT_WORLD_1D_3D(i, x, y, z);
-        ft_chunk_create(&chunk, self, x + self->origin.x,
+
+        /* create and alloc. 'chunk' */
+        chunk = ft_chunk_create(self, x + self->origin.x,
                                       y + self->origin.y,
                                       z + self->origin.z);
         ft_chunk_alloc(chunk);
@@ -418,8 +422,8 @@ static int __ft_world_cmp_btf(const void *a, const void *b, void *c) {
     if (!ca) { return (0); }
     if (!cb) { return (0); }
 
-    float da = alg_ivec3distsq(world->center, ca->origin);
-    float db = alg_ivec3distsq(world->center, cb->origin);
+    float da = alg_ivec3dstsq(world->center, ca->origin);
+    float db = alg_ivec3dstsq(world->center, cb->origin);
     if (da > db) { return (-1); }
     if (da < db) { return (1); }
     return (0);
@@ -439,8 +443,8 @@ static int __ft_world_cmp_ftb(const void *a, const void *b, void *c) {
     if (!ca) { return (0); }
     if (!cb) { return (0); }
 
-    float da = alg_ivec3distsq(world->center, ca->origin);
-    float db = alg_ivec3distsq(world->center, cb->origin);
+    float da = alg_ivec3dstsq(world->center, ca->origin);
+    float db = alg_ivec3dstsq(world->center, cb->origin);
     if (da < db) { return (-1); }
     if (da > db) { return (1); }
     return (0);
