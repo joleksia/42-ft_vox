@@ -1,96 +1,57 @@
 #include "ft_vox.h"
 
-/* static API */
+struct block_s BLOCKS[INT16_MAX] = {
 
-static int __ft_block_aabb(struct block_s *, struct aabb_s *, vec3);
+    [FT_BLOCK_AIR] = { .id = FT_BLOCK_AIR,
+                       .type = FT_BLOCK_TYPE_TRANS },
 
-static int __ft_block_texcoord(struct block_s *, ivec2 *, enum side_e);
+    [FT_BLOCK_STONE] = { .id = FT_BLOCK_STONE,
+                         .type = FT_BLOCK_TYPE_SOLID },
 
+    [FT_BLOCK_DIRT] = { .id = FT_BLOCK_DIRT,
+                        .type = FT_BLOCK_TYPE_SOLID },
 
-struct block_s BLOCKS[INT16_MAX] = { 0 };
+    [FT_BLOCK_GRASS] = { .id = FT_BLOCK_GRASS,
+                         .type = FT_BLOCK_TYPE_SOLID },
 
-struct block_s BLOCK_DEFAULT = {
-    
-    /* members */
+    [FT_BLOCK_SAND] = { .id = FT_BLOCK_SAND,
+                        .type = FT_BLOCK_TYPE_SOLID },
 
-    .id = FT_BLOCK_NULL,
-    .type = FT_BLOCK_TYPE_NULL,
+    [FT_BLOCK_GRAVEL] = { .id = FT_BLOCK_GRAVEL,
+                          .type = FT_BLOCK_TYPE_SOLID },
 
-    /* methods */
+    [FT_BLOCK_WATER] = { .id = FT_BLOCK_WATER,
+                         .type = FT_BLOCK_TYPE_LIQUID },
 
-    .aabb = __ft_block_aabb,
-    .texcoord = __ft_block_texcoord,
+    /* ... */
 
-};
+    [FT_BLOCK_COUNT] = { .id = FT_BLOCK_COUNT,
+                         .type = FT_BLOCK_TYPE_TRANS } };
 
-/* public API */
+/* piblic API */
 
-#define FT_BLOCK_DEFINE(name) do { extern int ft_block_##name();\
-                                              ft_block_##name(); } while (0)
+extern ivec2 ft_block_texcoord(enum block_e self, enum face_e face) {
+    switch (self) {
+        case (FT_BLOCK_STONE) : { return (alg_ivec2(0, 1)); } break;
 
-extern int ft_block_create(void) {
-   
-    FT_BLOCK_DEFINE(air);
-    FT_BLOCK_DEFINE(dirt);
-    FT_BLOCK_DEFINE(stone);
-    FT_BLOCK_DEFINE(grass);
-    FT_BLOCK_DEFINE(dirt);
-    FT_BLOCK_DEFINE(sand);
-    FT_BLOCK_DEFINE(gravel);
-    FT_BLOCK_DEFINE(glass);
-    FT_BLOCK_DEFINE(water);
+        case (FT_BLOCK_DIRT) : { return (alg_ivec2(1, 0)); } break;
 
-    /* success */
-    return (1);
-}
-
-
-extern struct block_s *ft_block_get(enum block_e id) {
-    /* check 'id' */
-    if (id <= FT_BLOCK_NULL)  { return (0); }
-    if (id >= FT_BLOCK_COUNT) { return (0); }
-
-    /* get 'block' */
-    struct
-    block_s *block = &BLOCKS[id];
-
-    /* return 'block' */
-    return (block);
-}
-
-/* static API */
-
-static int __ft_block_aabb(struct block_s *self, struct aabb_s *aabb, vec3 position) {
-    /* null-check */
-    if (!self) { return (0); }
-
-    /* return 'aabb' */
-    if (aabb) {
-        *aabb = (struct aabb_s) {
-            .min = position,
-            .max = {
-                .x = position.x + 1,
-                .y = position.y + 1,
-                .z = position.z + 1,
+        case (FT_BLOCK_GRASS) : {
+            switch (face) {
+                case (FT_TOP)  : { return (alg_ivec2(3, 0)); } break;
+                case (FT_DOWN) : { return (alg_ivec2(2, 0)); } break;
+                default : {
+                    return (alg_ivec2(1, 0));
+                } break;
             }
-        };
+        } break;
+
+        case (FT_BLOCK_SAND) : { return (alg_ivec2(4, 0)); } break;
+
+        case (FT_BLOCK_GRAVEL) : { return (alg_ivec2(5, 0)); } break;
+
+        case (FT_BLOCK_WATER) : { return (alg_ivec2(0, 15)); } break;
+
+        default : { return (alg_ivec2(0, 0)); } break;
     }
-
-    /* success */
-    return (1);
-}
-
-
-static int __ft_block_texcoord(struct block_s *self, ivec2 *texcoord, enum side_e side) {
-    /* null-check */
-    if (!self) { return (0); }
-    (void) side;
-    
-    /* return 'texcoord' */
-    if (texcoord) {
-        *texcoord = alg_ivec2(0.0, 0.0);
-    }
-
-    /* success */
-    return (1);
 }

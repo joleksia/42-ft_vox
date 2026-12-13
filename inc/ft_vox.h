@@ -365,7 +365,7 @@ struct aabb_s {
                                   .y = 16,\
                                   .z = 16 } )
 
-enum side_e {
+enum face_e {
     
     FT_NORTH = 0,
     FT_SOUTH = 1,
@@ -376,8 +376,15 @@ enum side_e {
 
     /* ... */
 
+    FT_FACE_COUNT
+
 };
 
+
+struct block_face_s {
+    u64 v[4];
+    u16 i[6];
+};
 
 
 enum block_type_e {
@@ -403,15 +410,13 @@ enum block_e {
 
     FT_BLOCK_STONE,
 
-    FT_BLOCK_GRASS,
-
     FT_BLOCK_DIRT,
+
+    FT_BLOCK_GRASS,
     
     FT_BLOCK_SAND,
     
     FT_BLOCK_GRAVEL,
-    
-    FT_BLOCK_GLASS,
 
     FT_BLOCK_WATER,
 
@@ -422,35 +427,20 @@ enum block_e {
 };
 
 
-struct block_face_s {
-    u64 v[4];
-    u16 i[6];
-};
-
-
 struct block_s {
     /* 'id' : 16-bit numerical representation of a block */
-    enum
+    const enum
     block_e id : 16;
 
     /* 'type' : 8-bit block type ('solid', 'trans', 'sprite', etc.) */
-    enum
+    const enum
     block_type_e type : 8;
-
-    /* 'aabb' : method returning axis-aligned bounding box of this block */
-    int (*aabb) (struct block_s *, struct aabb_s *, vec3);
-
-    /* 'texcoord' : method returning texture coordinates of this block */
-    int (*texcoord) (struct block_s *, ivec2 *, enum side_e);
 };
 
 extern struct block_s BLOCKS[INT16_MAX];
 
-extern struct block_s BLOCK_DEFAULT;
 
-
-extern int ft_block_create(void);
-
+extern ivec2 ft_block_texcoord(enum block_e, enum face_e);
 
 /* ft_vox-chunk.c */
 
@@ -520,7 +510,8 @@ struct chunk_s {
     world_s *parent;
 
     /* 'blocks' : array of blocks */
-    u32 *blocks;
+    enum
+    block_e *blocks;
 
     /* 'atoms' : chunk atoms */
     struct {
@@ -560,9 +551,9 @@ extern int ft_chunk_alloc(struct chunk_s *);
 
 /* getters/setters func. */
 
-extern struct block_s *ft_chunk_get(struct chunk_s *, int, int, int);
+extern enum block_e ft_chunk_get(struct chunk_s *, int, int, int);
 
-extern int ft_chunk_set(struct chunk_s *, int, int, int, struct block_s *);
+extern int ft_chunk_set(struct chunk_s *, int, int, int, enum block_e);
 
 /* pipeline func. */
 
@@ -656,9 +647,9 @@ extern int ft_world_out_of_bounds(struct world_s *, int, int, int);
 struct worldgen_s {
     /* 'solid' : info. about solid block infill */
     struct {
-        /* 'block' : main infill 'block' */
-        const struct
-        block_s *block;
+        /* 'infill' : main block infill */
+        const enum 
+        block_e infill;
 
         /* 'min_y' : minimum Y-axis value (i.e. the deepest "ocean" point)
          * 'max_y' : maximum Y-axis value (i.e. the highest "mountain" peek)
@@ -669,16 +660,19 @@ struct worldgen_s {
 
     /* 'liquid' : info. about liquid block infill */
     struct {
-        /* 'block' : main infill 'block' */
-        const struct
-        block_s *block;
+        /* 'infill' : main block infill */
+        const enum 
+        block_e infill;
 
         /* 'max_y' : maximum Y-axis value (i.e. "sea level") */
         const int max_y;
     } liquid;
+
+    /* 'generate' : algorithm used for chunk generation */
+    int (*generate) (struct world_s *, struct chunk_s *, struct worldgen_s *);
 };
 
-extern const struct worldgen_s FT_PRESET_OVERWORLD;
+extern struct worldgen_s FT_PRESET_OVERWORLD;
 
 
 extern int ft_worldgen_generate(struct world_s *, struct chunk_s *, const struct worldgen_s *);

@@ -297,10 +297,6 @@ int main(int ac, char **av) {
     mouse_s *mouse = ft_mouse_create();
     if (mouse) { STATE.input.mouse = mouse; }
 
-    /* create blocks */
-
-    ft_block_create();
-
     /* create 'shader's */
 
     struct
