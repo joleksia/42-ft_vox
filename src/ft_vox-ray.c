@@ -8,33 +8,28 @@ extern struct ray_s ft_ray_world(struct world_s *world, vec3 position, vec3 rota
     ray_s ray = {
         .r_pos1 = position,
         .r_pos2 = position,
+        .r_hit  = 0,
     };
 
-    /* 'b_prev' : previously hit block */
-    enum
-    block_e b_prev = 0;
+    /* 'direction' vector */
+    vec3 direction = alg_vec3norm(rotation);
 
-    /* 'd' : step iterator */
-    float d = 0.0;
-    while (d <= distance) {
+    /* until 'distance' reached */
+    float step = 0.01;
+    for (int i = 0; i * step <= distance; i++) {
         /* get current 'pos' */
-        ray.r_pos2 = alg_vec3add(position, alg_vec3muls(rotation, d));
+        vec3 p = alg_vec3add(position, alg_vec3muls(direction, i * step));
 
-        /* get 'block' at 'bpos' */
+        /* get 'b_curr' hit block */
         enum
-        block_e block = ft_world_get_block(world, ray.r_pos2);
-
-        /* break if 'block' isn't air... */
-        if (block != FT_BLOCK_AIR) {
-            /* ...and 'block' isn't 'b_prev' */
-            if (block != b_prev) {
-                break;
-            }
+        block_e b_curr = ft_world_get_block(world, ray.r_pos2);
+        if (b_curr != FT_BLOCK_AIR) {
+            ray.r_pos2 = p;
+            ray.r_hit  = 1;
+            break;
         }
 
-        /* proceed */
-        d += 0.01;
-        b_prev = block;
+        ray.r_pos2 = p;
     }
 
     /* return 'ray' */

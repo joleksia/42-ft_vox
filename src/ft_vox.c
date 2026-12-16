@@ -298,6 +298,13 @@ static int __ft_player_raycast(struct player_s *player, struct mouse_s *mouse) {
 
     /* case : 'left' mouse button pressed */
     if (mouse->input.current[1] && !mouse->input.previous[1]) {
+        /* shoot 'ray' */
+        struct
+        ray_s ray = ft_ray_world(world, player->position,
+                                        player->rotation, 3.0);
+        if (ray.r_hit) {
+            ft_world_block_erase(world, ray.r_pos2);
+        }
     }
 
     /* case : 'right' mouse button pressed */
