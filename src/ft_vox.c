@@ -2,6 +2,9 @@
 
 struct player_s {
     struct
+    entity_s *parent;
+
+    struct
     camera_s camera;
 
     vec3 position;
@@ -22,6 +25,8 @@ extern int ft_player_render(struct entity_s *);
 static int __ft_player_move(struct player_s *, struct keyboard_s *, f32);
 
 static int __ft_player_rotate(struct player_s *, struct mouse_s *, f32);
+
+static int __ft_player_raycast(struct player_s *, struct mouse_s *);
 
 /* public API */
 
@@ -44,7 +49,8 @@ extern struct entity_s *ft_player_create(struct ecs_s *parent) {
 
     /* create 'player' */
     *player = (struct player_s) {
-        .position = alg_vec3(0.0, 8.0,  0.0),
+        .parent = entity,
+        .position = alg_vec3(0.0, 8.0, 20.0),
         .rotation = alg_vec3(0.0, 0.0, -1.0),
         .euler_angles = alg_vec3(0.0, 0.0, -90.0)
     };
@@ -111,6 +117,10 @@ extern int ft_player_update(struct entity_s *entity) {
     mouse_s *mouse = STATE.input.mouse;
     if (!mouse) { return (0); }
 
+    struct
+    time_s *time = STATE.time;
+    if (!time) { return (0); }
+
     /* enable 'mouse' 'locked' */
     if (mouse->input.current[1]) { ft_mouse_set_locked(mouse, 1); }
 
@@ -119,22 +129,25 @@ extern int ft_player_update(struct entity_s *entity) {
 
     /* update 'self' */
     if (mouse->locked) {
-        __ft_player_move(player, keyboard, 0.1);
+        /* update 'player' */
         __ft_player_rotate(player, mouse, 0.1);
+        __ft_player_raycast(player, mouse);
+        __ft_player_move(player, keyboard, 8.0 * time->delta);
+
+        /* update 'camera' */
+        struct
+        camera_s *camera = &player->camera;
+        camera->position = player->position;
+        camera->rotation = player->rotation;
+
+        /* update 'world' */
+        struct
+        world_s *world = entity->parent->parent;
+        ft_world_chunk_center(world, player->position);
     }
 
-    /* update 'camera' */
-    struct
-    camera_s *camera = &player->camera;
-    camera->position = player->position;
-    camera->rotation = player->rotation;
-
-    /* re-center 'world' */
-    struct
-    world_s *world = entity->parent->parent;
-    return (ft_world_center(world, alg_ivec3(player->position.x,
-                                             player->position.y,
-                                             player->position.z)));
+    /* success */
+    return (1);
 }
 
 
@@ -159,9 +172,9 @@ extern int ft_player_render(struct entity_s *entity) {
 
     /* get 'camera's matrices */
 
-    f32 fieldOfView = alg_deg2rad(camera->fieldOfView);
-    f32 aspectRatio = (f32) window->size.x /
-                      (f32) window->size.y;
+    f64 fieldOfView = alg_deg2rad(camera->fieldOfView);
+    f64 aspectRatio = (f64) window->size.x /
+                      (f64) window->size.y;
     STATE.gfx.matrix_p = alg_persp(fieldOfView,
                                    aspectRatio,
                                    camera->nearPlane,
@@ -273,6 +286,29 @@ static int __ft_player_rotate(struct player_s *player, struct mouse_s *mouse, f3
 }
 
 
+static int __ft_player_raycast(struct player_s *player, struct mouse_s *mouse) {
+    /* null-check */
+    if (!player) { return (0); }
+    if (!mouse)  { return (0); }
+
+    /* 'world' reference */
+    struct
+    world_s *world = player->parent->parent->parent;
+    if (!world) { return (0); }
+
+    /* case : 'left' mouse button pressed */
+    if (mouse->input.current[1] && !mouse->input.previous[1]) {
+    }
+
+    /* case : 'right' mouse button pressed */
+    if (mouse->input.current[3] && !mouse->input.previous[3]) {    
+    }
+
+    /* success */
+    return (1);
+}
+
+
 int main(int ac, char **av) {
 
     /* create 'window' */
@@ -357,7 +393,7 @@ int main(int ac, char **av) {
     /* update-render loop */
 
     do {
-
+        
         /* update */
 
         ft_world_update(world);

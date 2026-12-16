@@ -34,7 +34,7 @@ static const u8 FT_VOXEL_ORDERS[6][4] = { [0] = { 1, 0, 3, 2 },
                                           [5] = { 2, 3, 7, 6 }, };
 
 
-static struct block_face_s __ft_cube_face(enum block_e, struct chunk_s *, ivec3, enum face_e, u32);
+static int __ft_cube_face(enum block_e, struct chunk_s *, enum face_e, ivec3, u64 *, u16 *, u32);
 
 static int __ft_vertex(ivec3, ivec2, ivec3, u8, u64 *);
 
@@ -66,7 +66,7 @@ static int __ft_chunk_mesh_render_t(struct chunk_mesh_s *, struct chunk_s *);
 
 static int __ft_chunk_mesh_render_s(struct chunk_mesh_s *, struct chunk_s *);
 
-static int __ft_chunk_mesh_render_l(struct chunk_mesh_s *, struct chunk_s *);
+static int __ft_chunk_mesh_render_f(struct chunk_mesh_s *, struct chunk_s *);
 
 /* pipeline func. */
 
@@ -78,9 +78,8 @@ static int __ft_chunk_mesh_upload(struct chunk_mesh_s *, struct chunk_data_s *, 
 
 /* public API */
 
-/* basic func. */
 
-extern struct chunk_s *ft_chunk_create(struct world_s *parent, int x, int y, int z) {
+extern struct chunk_s *ft_chunk_create(struct world_s *parent, ivec3 origin, int seed) {
     /* alloc. 'chunk' */
     struct chunk_s *chunk = (struct chunk_s *) calloc(1, sizeof(struct chunk_s));
     if (!chunk) { return (0); }
@@ -89,17 +88,24 @@ extern struct chunk_s *ft_chunk_create(struct world_s *parent, int x, int y, int
     chunk->parent = parent;
 
     /* set 'origin' */
-    chunk->origin = alg_ivec3(x, y, z);
+    chunk->origin = origin;
 
-    /* set 'offset' */
-    chunk->offset = alg_ivec3(x * FT_CHUNK_SIZE.x,
-                              y * FT_CHUNK_SIZE.y,
-                              z * FT_CHUNK_SIZE.z);
+    /* set 'seed' */
+    chunk->seed = seed;
 
     /* set 'atoms' */
     chunk->atoms.delete = 0;
     chunk->atoms.refer = 0;
-    chunk->atoms.state = FT_CHUNK_CREATE;
+    chunk->atoms.state = FT_CHUNK_CREATED;
+
+    /* alloc. 'blocks', 'data', 'mesh' */
+    if (!__ft_chunk_blocks_alloc(&chunk->blocks) ||
+        !__ft_chunk_data_alloc(&chunk->data) ||
+        !__ft_chunk_mesh_alloc(&chunk->mesh)
+    ) {
+        ft_chunk_delete(chunk);
+        return (0);
+    }
 
     /* success */
     return (chunk);
@@ -141,72 +147,82 @@ extern int ft_chunk_update(struct chunk_s *self) {
     /* 'state' check */
     switch (self->atoms.state) {
 
-        case (FT_CHUNK_CREATE):
+        /* STEP: no.1.: "Data baking"
+         *
+         * This steps generate the array of 'blocks' on the RAM.
+         *
+         * This array is an actual representation of the chunk used
+         * to interact with the player, i.e. collision checks, placing,
+         * breaking, etc.
+         *
+         * Event is invoked by:
+         * - 'FT_CHUNK_CREATE'.
+         * */
+        case (FT_CHUNK_CREATED):
         case (FT_CHUNK_DATA_BAKE_SCHEDULE): {
+            
             /* schedule 'data_bake' */
-            if (self->atoms.state == FT_CHUNK_CREATE) {
-                self->atoms.state =  FT_CHUNK_DATA_BAKE_SCHEDULE;
-
-                /* run 'data_bake' */
+            if (self->atoms.state != FT_CHUNK_DATA_BAKE_SCHEDULE) {
+                self->atoms.state = FT_CHUNK_DATA_BAKE_SCHEDULE;
+                
                 self->atoms.refer++;
                 if (!thp_queue(pool, self, (thfunc_t) ft_chunk_data_bake)) {
                     self->atoms.refer--;
                 }
             }
+
         } break;
 
+        /* STEP: no.2.: "Mesh baking"
+         *
+         * This steps generates two vectors:
+         * - vector of 'vertices',
+         * - vector of 'indices'.
+         *
+         * Those vectors are then sent to the GPU to render an actual mesh.
+         * Which means, 'vertices' and 'indices' baked by this step
+         * represent 'blocks' desired shape.
+         *
+         * Event is invoked by:
+         * - 'FT_CHUNK_DATA_BAKE_FINISHED',
+         * - 'FT_CHUNK_MESH_BAKE_SCHEDULE'.
+         * */
         case (FT_CHUNK_DATA_BAKE_FINISHED):
         case (FT_CHUNK_MESH_BAKE_SCHEDULE): {
-            /* check if 'near' chunks are 'ready' */
-            u8 ready = 1;
-            for (int x = -1; x <= 1; x++) {
-            for (int y = -1; y <= 1; y++) {
-            for (int z = -1; z <= 1; z++) {
-                /* skip [0, 0, 0] chunk */
-                if (x == 0 &&
-                    y == 0 &&
-                    z == 0
-                ) { continue; }
-
-                /* get 'near' chunk */
-                struct
-                chunk_s *near = ft_world_get(self->parent, self->origin.x + x,
-                                                           self->origin.y + y,
-                                                           self->origin.z + z);
-
-                if (near == 0) { ready = 0; break; }
-                if (near->atoms.state < FT_CHUNK_DATA_BAKE_FINISHED) {
-                    ready = 0; break;
-                }
-            }}}
-
-            /* if 'ready'... */
-            if (ready) {
-                /* schedule 'mesh_bake' */
-                if (self->atoms.state == FT_CHUNK_DATA_BAKE_FINISHED) {
-                    self->atoms.state =  FT_CHUNK_MESH_BAKE_SCHEDULE;
-
-                    /* run 'mesh_bake' */
-                    self->atoms.refer++;
-                    if (!thp_queue(pool, self, (thfunc_t) ft_chunk_mesh_bake)) {
-                        self->atoms.refer--;
-                    }
+        
+            /* schedule 'mesh_bake' */
+            if (self->atoms.state != FT_CHUNK_MESH_BAKE_SCHEDULE) {
+                self->atoms.state = FT_CHUNK_MESH_BAKE_SCHEDULE;
+                
+                self->atoms.refer++;
+                if (!thp_queue(pool, self, (thfunc_t) ft_chunk_mesh_bake)) {
+                    self->atoms.refer--;
                 }
             }
+
         } break;
 
+        /* STEP: no.3.: "Mesh upload"
+         *
+         * Main-thread CPU-to-GPU upload of the 'mesh'.
+         * 'mesh' is sent to vRAM and then displayed on the screen.
+         *
+         * Event is invoked by:
+         * - 'FT_CHUNK_MESH_BAKE_FINISHED'.
+         * */
         case (FT_CHUNK_MESH_BAKE_FINISHED):
         case (FT_CHUNK_MESH_UPLOAD_SCHEDULE): {
+            
             /* schedule 'mesh_upload' */
-            if (self->atoms.state == FT_CHUNK_MESH_BAKE_FINISHED) {
-                self->atoms.state =  FT_CHUNK_MESH_UPLOAD_SCHEDULE;
-                
-                /* run 'upload' */
+            if (self->atoms.state != FT_CHUNK_MESH_UPLOAD_SCHEDULE) {
+                self->atoms.state = FT_CHUNK_MESH_UPLOAD_SCHEDULE;
+
                 self->atoms.refer++;
                 if (!ft_chunk_mesh_upload(self)) {
                     self->atoms.refer--;
                 }
             }
+
         } break;
     }
 
@@ -220,137 +236,79 @@ extern int ft_chunk_render(struct chunk_s *self, enum block_type_e type) {
     if (!self) { return (0); }
 
     /* 'delete' check */
-    if (atomic_load(&self->atoms.delete)) { return (1); }
+    if (self->atoms.delete) { return (1); }
 
     /* 'state' check */
-    switch (atomic_load(&self->atoms.state)) {
-        case (FT_CHUNK_MESH_UPLOAD_FINISHED): {
-            /* get 'mesh' */
-            struct
-            chunk_mesh_s *mesh = &self->mesh;
+    if (self->atoms.state != FT_CHUNK_MESH_UPLOAD_FINISHED) { return (1); }
+    
+    /* get 'mesh' */
+    struct
+    chunk_mesh_s *mesh = &self->mesh;
 
-            /* 'type' check */
-            switch (type) {
-                case (FT_BLOCK_TYPE_TRANS) : {
-                    if (mesh->count[type] > 0) {
-                        __ft_chunk_mesh_render_t(mesh, self);
-                    }
-                } break;
-
-                case (FT_BLOCK_TYPE_SOLID) : {
-                    if (mesh->count[type] > 0) {
-                        __ft_chunk_mesh_render_s(mesh, self);
-                    }
-                } break;
-
-                case (FT_BLOCK_TYPE_LIQUID) : {
-                    if (mesh->count[type] > 0) {
-                        __ft_chunk_mesh_render_l(mesh, self);
-                    }
-                } break;
-
-                default: { return (0); }
+    /* 'type' check */
+    switch (type) {
+        case (FT_BLOCK_TYPE_TRANS) : {
+            if (mesh->count[type] > 0) {
+                __ft_chunk_mesh_render_t(mesh, self);
             }
         } break;
 
-        default: { } break;
-    }
+        case (FT_BLOCK_TYPE_SOLID) : {
+            if (mesh->count[type] > 0) {
+                __ft_chunk_mesh_render_s(mesh, self);
+            }
+        } break;
 
-        
+        case (FT_BLOCK_TYPE_FLUID) : {
+            if (mesh->count[type] > 0) {
+                __ft_chunk_mesh_render_f(mesh, self);
+            }
+        } break;
 
-    /* success */
-    return (1);
-}
-
-/* memory func. */
-
-extern int ft_chunk_alloc(struct chunk_s *self) {
-    /* null-check */
-    if (!self) { return (0); }
-
-    /* create 'blocks' */
-    if (!__ft_chunk_blocks_alloc(&self->blocks)) {
-        ft_chunk_delete(self);
-        return (0);
-    }
-
-    /* create 'data' */
-    if (!__ft_chunk_data_alloc(&self->data)) {
-        ft_chunk_delete(self);
-        return (0);
-    }
-    
-    /* create 'mesh' */
-    if (!__ft_chunk_mesh_alloc(&self->mesh)) {
-        ft_chunk_delete(self);
-        return (0);
+        default: { return (0); }
     }
 
     /* success */
     return (1);
 }
 
-/* getters/setters func. */
 
-extern enum block_e ft_chunk_get(struct chunk_s *self, int x, int y, int z) {
+extern enum block_e ft_chunk_get_block(struct chunk_s *self, ivec3 b_pos) {
     /* null-check */
-    if (!self) { return (FT_BLOCK_NULL); }
+    if (!self) { return (FT_BLOCK_AIR); }
 
-    int cx = self->origin.x;
-    if (x < 0) {
-        cx--; x += FT_CHUNK_SIZE.x;
-    } else if (x >= FT_CHUNK_SIZE.x) {
-        cx++; x -= FT_CHUNK_SIZE.x;
-    }
-
-    int cy = self->origin.y;
-    if (y < 0) {
-        cy--; y += FT_CHUNK_SIZE.y;
-    } else if (y >= FT_CHUNK_SIZE.y) {
-        cy++; y -= FT_CHUNK_SIZE.y;
-    }
-
-    int cz = self->origin.z;
-    if (z < 0) {
-        cz--; z += FT_CHUNK_SIZE.z;
-    } else if (z >= FT_CHUNK_SIZE.z) {
-        cz++; z -= FT_CHUNK_SIZE.z;
-    }
-
-    /* get actual 'self' (bound-check) */
-    if (cx != self->origin.x ||
-        cy != self->origin.y ||
-        cz != self->origin.z
+    /* bound-check */
+    if ((u32) b_pos.x >= (u32) FT_CHUNK_SIZE.x ||
+        (u32) b_pos.y >= (u32) FT_CHUNK_SIZE.y ||
+        (u32) b_pos.z >= (u32) FT_CHUNK_SIZE.z
     ) {
-        self = ft_world_get(self->parent, cx, cy, cz);
-        if (!self) {
-            /* failure */
-            return (FT_BLOCK_NULL);
-        }
+        return (FT_BLOCK_AIR);
     }
 
     /* return block */
-    return (self->blocks[FT_CHUNK_3D_1D(x, y, z)]);
+    return (self->blocks[ft_block_index(b_pos)]);
 }
 
 
-extern int ft_chunk_set(struct chunk_s *self, int x, int y, int z, enum block_e block) {
+extern int ft_chunk_set_block(struct chunk_s *self, ivec3 b_pos, enum block_e block) {
     /* null-check */
     if (!self) { return (0); }
 
     /* bound-check */
-    if (x < 0 || x >= FT_CHUNK_SIZE.x) { return (0); }
-    if (y < 0 || y >= FT_CHUNK_SIZE.y) { return (0); }
-    if (z < 0 || z >= FT_CHUNK_SIZE.z) { return (0); }
+    if ((u32) b_pos.x >= (u32) FT_CHUNK_SIZE.x ||
+        (u32) b_pos.y >= (u32) FT_CHUNK_SIZE.y ||
+        (u32) b_pos.z >= (u32) FT_CHUNK_SIZE.z
+    ) {
+        return (0);
+    }
 
-    /* set 'block' */
-    self->blocks[FT_CHUNK_3D_1D(x, y, z)] = block;
+    /* set 'block' */ 
+    self->blocks[ft_block_index(b_pos)] = block;
 
     /* success */
     return (1);
 }
 
-/* pipeline func. */
 
 extern int ft_chunk_data_bake(struct chunk_s *self) {
     /* null-check */
@@ -358,9 +316,9 @@ extern int ft_chunk_data_bake(struct chunk_s *self) {
 
     /* call func. */
     int status = __ft_chunk_data_bake(self);
-    atomic_fetch_sub(&self->atoms.refer, 1);
-    atomic_store(&self->atoms.state, status ? FT_CHUNK_DATA_BAKE_FINISHED :
-                                              FT_CHUNK_DATA_BAKE_SCHEDULE);
+    self->atoms.state = status ? FT_CHUNK_DATA_BAKE_FINISHED:
+                                 FT_CHUNK_DATA_BAKE_SCHEDULE;
+    self->atoms.refer--;
 
     /* return 'status' */
     return (status);
@@ -373,9 +331,9 @@ extern int ft_chunk_mesh_bake(struct chunk_s *self) {
 
     /* call func. */
     int status = __ft_chunk_mesh_bake(&self->data, self);
-    atomic_fetch_sub(&self->atoms.refer, 1);
-    atomic_store(&self->atoms.state, status ? FT_CHUNK_MESH_BAKE_FINISHED :
-                                              FT_CHUNK_MESH_BAKE_SCHEDULE);
+    self->atoms.state = status ? FT_CHUNK_MESH_BAKE_FINISHED:
+                                 FT_CHUNK_MESH_BAKE_SCHEDULE;
+    self->atoms.refer--;
 
     /* return 'status' */
     return (status);
@@ -388,9 +346,9 @@ extern int ft_chunk_mesh_upload(struct chunk_s *self) {
 
     /* call func. */
     int status = __ft_chunk_mesh_upload(&self->mesh, &self->data, self);
-    atomic_fetch_sub(&self->atoms.refer, 1);
-    atomic_store(&self->atoms.state, status ? FT_CHUNK_MESH_UPLOAD_FINISHED :
-                                              FT_CHUNK_MESH_UPLOAD_SCHEDULE);
+    self->atoms.state = status ? FT_CHUNK_MESH_UPLOAD_FINISHED:
+                                 FT_CHUNK_MESH_UPLOAD_SCHEDULE;
+    self->atoms.refer--;
 
     /* return 'status' */
     return (status);
@@ -517,11 +475,16 @@ static int __ft_vertex_ambient(u8 side1, u8 side2, u8 corner, u8 *ao) {
  * > { 2, 3, 7, 6 }
  *
  * */
-static struct block_face_s __ft_cube_face(enum block_e block, struct chunk_s *chunk, ivec3 position, enum face_e face, u32 offset) {
+static int __ft_cube_face(enum block_e block, struct chunk_s *chunk, enum face_e face, ivec3 position, u64 *vertices, u16 *indices, u32 offset) {
+    /* null-check */
+    if (!chunk) { return (0); }
+    if (!vertices) { return (0); }
+    if (!indices)  { return (0); }
+
     /* get 'face'-based 'texcoord' */
     ivec2 texcoord = ft_block_texcoord(block, face);
 
-    /* pre-define 'order' 2D-array of integers */
+    /* pre-define 'tangent' 2D-array of integers */
     const u8 tangent[6][2] = {
         [FT_NORTH] = { 0, 1 },
         [FT_SOUTH] = { 0, 1 },
@@ -531,8 +494,7 @@ static struct block_face_s __ft_cube_face(enum block_e block, struct chunk_s *ch
         [FT_TOP]   = { 0, 2 }, };
 
     /* set 'vertices' */
-    u64 vertices[4] = { 0 };
-    u8  ambients[4] = { 0 };
+    u8 ambients[4] = { 0 };
     for (size_t i = 0; i < 4; i++) {
         ivec3 p = FT_VOXEL_POSITIONS[FT_VOXEL_ORDERS[face][i]];
         ivec2 t = FT_VOXEL_TEXCOORDS[i];
@@ -555,33 +517,31 @@ static struct block_face_s __ft_cube_face(enum block_e block, struct chunk_s *ch
 
         /* get blocks around */
         enum
-        block_e s1 = ft_chunk_get(chunk, position.x + s1o[0],
-                                         position.y + s1o[1],
-                                         position.z + s1o[2]),
-                s2 = ft_chunk_get(chunk, position.x + s2o[0],
-                                         position.y + s2o[1],
-                                         position.z + s2o[2]),
-                c1 = ft_chunk_get(chunk, position.x + c1o[0],
-                                         position.y + c1o[1],
-                                         position.z + c1o[2]);
+        block_e s1i = ft_chunk_get_block(chunk, alg_ivec3(position.x + s1o[0], position.y + s1o[1], position.z + s1o[2])),
+                s2i = ft_chunk_get_block(chunk, alg_ivec3(position.x + s2o[0], position.y + s2o[1], position.z + s2o[2])),
+                c1i = ft_chunk_get_block(chunk, alg_ivec3(position.x + c1o[0], position.y + c1o[1], position.z + c1o[2]));
+
+        struct
+        block_s s1 = BLOCKS[s1i],
+                s2 = BLOCKS[s2i],
+                c1 = BLOCKS[c1i];
 
         /* get 'ambient'... */
-        u8 ambient = 0;
-        __ft_vertex_ambient(BLOCKS[s1].type == FT_BLOCK_TYPE_SOLID,
-                            BLOCKS[s2].type == FT_BLOCK_TYPE_SOLID,
-                            BLOCKS[c1].type == FT_BLOCK_TYPE_SOLID, &ambient);
+        u8 a = 0;
+        __ft_vertex_ambient(s1.type == FT_BLOCK_TYPE_SOLID,
+                            s2.type == FT_BLOCK_TYPE_SOLID,
+                            c1.type == FT_BLOCK_TYPE_SOLID, &a);
         
         /* get 'vertex'... */
         p = alg_ivec3add(p, position);
         t = alg_ivec2add(t, texcoord);
-        u64 vertex = 0; __ft_vertex(p, t, n, ambient, &vertex);
+        u64 v= 0; __ft_vertex(p, t, n, a, &v);
 
-        ambients[i] = ambient;
-        vertices[i] = vertex;
+        ambients[i] = a;
+        vertices[i] = v;
     }
     
-    /* set 'i's */
-    u16 indices[6] = { 0 };
+    /* set 'indices' */
     if (ambients[0] + ambients[2] >= ambients[1] + ambients[3]) {
         indices[0] = offset + 0; indices[1] = offset + 1; indices[2] = offset + 2;
         indices[3] = offset + 0; indices[4] = offset + 2; indices[5] = offset + 3;
@@ -590,11 +550,8 @@ static struct block_face_s __ft_cube_face(enum block_e block, struct chunk_s *ch
         indices[3] = offset + 1; indices[4] = offset + 2; indices[5] = offset + 3;
     }
 
-    /* return 'result' */
-    struct block_face_s result = { 0 };
-    memcpy(result.v, vertices, sizeof(vertices));
-    memcpy(result.i, indices, sizeof(indices));
-    return (result);
+    /* success */
+    return (1);
 }
 
 
@@ -801,10 +758,13 @@ static int __ft_chunk_mesh_render_t(struct chunk_mesh_s *self, struct chunk_s *c
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
+    /* 'offset' : 'chunk's origin in world-position */
+    vec3 offset = alg_vec3(chunk->origin.x * FT_CHUNK_SIZE.x,
+                           chunk->origin.y * FT_CHUNK_SIZE.y,
+                           chunk->origin.z * FT_CHUNK_SIZE.z);
+
     /* get 'matrix' */
-    mat4 matrix = alg_mat4trans(alg_vec3(chunk->offset.x,
-                                         chunk->offset.y,
-                                         chunk->offset.z));
+    mat4 matrix = alg_mat4trans(offset);
 
     /* set 'matrix' */
     STATE.gfx.matrix_m = matrix;
@@ -839,10 +799,13 @@ static int __ft_chunk_mesh_render_s(struct chunk_mesh_s *self, struct chunk_s *c
     
     glDisable(GL_BLEND);
     
+    /* 'offset' : 'chunk's origin in world-position */
+    vec3 offset = alg_vec3(chunk->origin.x * FT_CHUNK_SIZE.x,
+                           chunk->origin.y * FT_CHUNK_SIZE.y,
+                           chunk->origin.z * FT_CHUNK_SIZE.z);
+
     /* get 'matrix' */
-    mat4 matrix = alg_mat4trans(alg_vec3(chunk->offset.x,
-                                         chunk->offset.y,
-                                         chunk->offset.z));
+    mat4 matrix = alg_mat4trans(offset);
 
     /* set 'matrix' */
     STATE.gfx.matrix_m = matrix;
@@ -862,7 +825,7 @@ static int __ft_chunk_mesh_render_s(struct chunk_mesh_s *self, struct chunk_s *c
 }
 
 
-static int __ft_chunk_mesh_render_l(struct chunk_mesh_s *self, struct chunk_s *chunk) {
+static int __ft_chunk_mesh_render_f(struct chunk_mesh_s *self, struct chunk_s *chunk) {
     /* null-check */
     if (!self)  { return (0); }
     if (!chunk) { return (0); }
@@ -877,10 +840,13 @@ static int __ft_chunk_mesh_render_l(struct chunk_mesh_s *self, struct chunk_s *c
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     
+    /* 'offset' : 'chunk's origin in world-position */
+    vec3 offset = alg_vec3(chunk->origin.x * FT_CHUNK_SIZE.x,
+                           chunk->origin.y * FT_CHUNK_SIZE.y,
+                           chunk->origin.z * FT_CHUNK_SIZE.z);
+
     /* get 'matrix' */
-    mat4 matrix = alg_mat4trans(alg_vec3(chunk->offset.x,
-                                         chunk->offset.y,
-                                         chunk->offset.z));
+    mat4 matrix = alg_mat4trans(offset);
 
     /* set 'matrix' */
     STATE.gfx.matrix_m = matrix;
@@ -899,8 +865,8 @@ static int __ft_chunk_mesh_render_l(struct chunk_mesh_s *self, struct chunk_s *c
     ft_shader_uniform(STATE.gfx.shader2, "u_tint", FT_UNIFORM_FLOAT4D, &u_tint);
 
     /* draw-call */
-    glBindVertexArray(self->vao[FT_BLOCK_TYPE_LIQUID]);
-    glDrawElements(GL_TRIANGLES, self->count[FT_BLOCK_TYPE_LIQUID], GL_UNSIGNED_SHORT, (GLvoid *) (0));
+    glBindVertexArray(self->vao[FT_BLOCK_TYPE_FLUID]);
+    glDrawElements(GL_TRIANGLES, self->count[FT_BLOCK_TYPE_FLUID], GL_UNSIGNED_SHORT, (GLvoid *) (0));
 
     /* success */
     return (1);
@@ -912,7 +878,7 @@ static int __ft_chunk_data_bake(struct chunk_s *self) {
     if (!self) { return (0); }
 
     /* run 'worldgen.' algorithm */
-    int status = FT_PRESET_OVERWORLD.generate(self->parent, self, &FT_PRESET_OVERWORLD);
+    int status = FT_PRESET_OVERWORLD.generate(self, &FT_PRESET_OVERWORLD);
 
     /* return 'status' */
     return (status);
@@ -930,104 +896,125 @@ static int __ft_chunk_mesh_bake(struct chunk_data_s *self, struct chunk_s *chunk
     self->v[2].cnt = self->i[2].cnt = 0;
     
     /* iterate on every 'block' */
-    int size = FT_CHUNK_SIZE.x *
-               FT_CHUNK_SIZE.y *
-               FT_CHUNK_SIZE.z;
-    for (int i = 0; i < size; i++) {
-        /* get 'x', 'y', and 'z' */
-        int x = 0, y = 0, z = 0;
-        FT_CHUNK_1D_3D(i, x, y, z);
-
+    u32 off[FT_BLOCK_TYPE_COUNT] = { 0 };
+    for (int x = 0; x < FT_CHUNK_SIZE.x; x++) {
+    for (int y = 0; y < FT_CHUNK_SIZE.y; y++) {
+    for (int z = 0; z < FT_CHUNK_SIZE.z; z++) {
         /* get 'position' */
         ivec3 position = alg_ivec3(x, y, z);
 
         /* current block 'id' */
         enum
-        block_e id = ft_chunk_get(chunk, x, y, z);
+        block_e id = ft_chunk_get_block(chunk, position);
         if (!id) { continue; }
 
-        /* 'id'-to'-block' */
+        /* current 'block' */
         struct
         block_s block = BLOCKS[id];
 
         /* near 'blocks' */
         for (enum face_e face = 0; face < 6; face++) {
-            /* near block id */
-            enum
-            block_e nid = ft_chunk_get(chunk, position.x + FT_VOXEL_NORMALS[face].x,
-                                              position.y + FT_VOXEL_NORMALS[face].y,
-                                              position.z + FT_VOXEL_NORMALS[face].z);
+            /* get 'normals' */
+            ivec3 normals = FT_VOXEL_NORMALS[face];
 
-            /* 'nid'-to''near' */
+            /* block 'nid' */
+            enum
+            block_e nid = ft_chunk_get_block(chunk, alg_ivec3add(position, normals));
+            
+            /* 'near' blocks */
             struct
             block_s near = BLOCKS[nid];
 
-            /* 'near' check */
-            u8 valid = 1;
-            switch (block.type) {
+            /* 'type' check */
+            enum
+            block_type_e type = block.type;
+            switch (type) {
 
                 case (FT_BLOCK_TYPE_TRANS): {
+                    
+                    /* skip cases */
+                    if (nid == id) { break; }
+                    if (near.type == FT_BLOCK_TYPE_SOLID) {
+                        break;
+                    }
+                    
+                    /* get 'face' */
+                    u64 vertices[4]; u16 indices[6];
+                    if (__ft_cube_face(id, chunk, face, position, vertices, indices, off[type])) {
+                        /* push 'face' */
+                        __ft_pushv(&self->v[type].arr,
+                                   &self->v[type].cnt,
+                                   &self->v[type].cap,
+                                   vertices, countof(vertices));
 
-                    for (enum face_e face = 0; face < 6; face++) {
-                        /* skip cases */
-                        if (nid == id) { valid = 0; break; }
-                        if (near.type == FT_BLOCK_TYPE_SOLID) {
-                            valid = 0;
-                            break;
-                        }
+                        __ft_pushi(&self->i[type].arr,
+                                   &self->i[type].cnt,
+                                   &self->i[type].cap,
+                                   indices, countof(indices));
+
+                        /* move 'off' */
+                        off[type] += 4;
                     }
 
                 } break;
 
                 case (FT_BLOCK_TYPE_SOLID): {
 
-                    for (enum face_e face = 0; face < FT_FACE_COUNT; face++) {
-                        /* skip cases */
-                        if (near.type == block.type) { valid = 0; break; }
+                    /* skip cases */
+                    if (near.type == block.type) { break; }
+                    
+                    /* get 'face' */
+                    u64 vertices[4]; u16 indices[6];
+                    if (__ft_cube_face(id, chunk, face, position, vertices, indices, off[type])) {
+                        /* push 'face' */
+                        __ft_pushv(&self->v[type].arr,
+                                   &self->v[type].cnt,
+                                   &self->v[type].cap,
+                                   vertices, countof(vertices));
+
+                        __ft_pushi(&self->i[type].arr,
+                                   &self->i[type].cnt,
+                                   &self->i[type].cap,
+                                   indices, countof(indices));
+
+                        /* move 'off' */
+                        off[type] += 4;
                     }
 
                 } break;
                 
-                case (FT_BLOCK_TYPE_LIQUID): {
+                case (FT_BLOCK_TYPE_FLUID): {
 
-                    for (enum face_e face = 0; face < 6; face++) {
-                        /* skip cases */
-                        if (nid == id) { valid = 0; break; }
-                        if (near.type != FT_BLOCK_TYPE_TRANS) {
-                            valid = 0;
-                            break;
-                        }
+                    /* skip cases */
+                    if (nid == id) { break; }
+                    if (near.type == FT_BLOCK_TYPE_SOLID) {
+                        break;
+                    }
+                    
+                    /* get 'face' */
+                    u64 vertices[4]; u16 indices[6];
+                    if (__ft_cube_face(id, chunk, face, position, vertices, indices, off[type])) {
+                        /* push 'face' */
+                        __ft_pushv(&self->v[type].arr,
+                                   &self->v[type].cnt,
+                                   &self->v[type].cap,
+                                   vertices, countof(vertices));
+
+                        __ft_pushi(&self->i[type].arr,
+                                   &self->i[type].cnt,
+                                   &self->i[type].cap,
+                                   indices, countof(indices));
+
+                        /* move 'off' */
+                        off[type] += 4;
                     }
 
                 } break;
 
                 default: { } break;
             }
-
-            /* check 'valid' */
-            if (!valid) {
-                continue;
-            }
-
-            /* get 'face' */
-            enum
-            block_type_e type = block.type;
-            
-            struct
-            block_face_s data = __ft_cube_face(id, chunk, position, face, self->v[type].cnt);
-            
-            /* push 'face' */
-            __ft_pushv(&self->v[type].arr,
-                       &self->v[type].cnt,
-                       &self->v[type].cap,
-                       data.v, countof(data.v));
-
-            __ft_pushi(&self->i[type].arr,
-                       &self->i[type].cnt,
-                       &self->i[type].cap,
-                       data.i, countof(data.i));
         }
-    }
+    }}}
 
     /* success */
     return (1);

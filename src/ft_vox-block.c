@@ -21,7 +21,7 @@ struct block_s BLOCKS[INT16_MAX] = {
                           .type = FT_BLOCK_TYPE_SOLID },
 
     [FT_BLOCK_WATER] = { .id = FT_BLOCK_WATER,
-                         .type = FT_BLOCK_TYPE_LIQUID },
+                         .type = FT_BLOCK_TYPE_FLUID },
 
     /* ... */
 

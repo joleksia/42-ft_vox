@@ -5,7 +5,7 @@
 extern struct window_s *ft_window_create(const char *title, const size_t width, const size_t height) {
     /* alloc. 'window' */
     struct
-    window_s *window = (struct window_s *) malloc(sizeof(struct window_s));
+    window_s *window = (struct window_s *) calloc(1, sizeof(struct window_s));
     if (!window) {
         return (0);
     }

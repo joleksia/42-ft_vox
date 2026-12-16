@@ -53,6 +53,83 @@ typedef float f32;
 typedef double f64;
 
 
+/* ft_vox-utils.c */
+
+/* 'struct node_s' : generic node data type */
+struct node_s {
+    /* 'data' : data held by the 'node' */
+    void *data;
+
+    /* 'next' : reference to the next 'node' */
+    struct
+    node_s *next;
+
+    /* 'prev' : reference to the previous 'node' */
+    struct
+    node_s *prev;
+};
+
+
+/* 'enum face_e' : generic directions enumerator */
+enum face_e {
+    
+    FT_NORTH = 0,
+    FT_SOUTH = 1,
+    FT_WEST = 2,
+    FT_EAST = 3,
+    FT_DOWN = 4,
+    FT_TOP = 5,
+
+    /* ... */
+
+    FT_FACE_COUNT
+
+};
+
+struct chunk_s;
+
+struct world_s;
+
+extern int ft_block_index(ivec3);
+
+extern int ft_chunk_index(ivec3);
+
+extern ivec3 ft_chunk_origin(struct chunk_s *);
+
+extern ivec3 ft_chunk_offset(struct chunk_s *);
+
+extern ivec3 ft_chunk_global_to_origin(vec3);
+
+extern ivec3 ft_chunk_global_to_block(vec3);
+
+extern ivec3 ft_world_center(struct world_s *);
+
+extern ivec3 ft_world_origin(struct world_s *);
+
+extern ivec3 ft_world_offset(struct world_s *);
+
+extern void *ft_memdup(void *, size_t);
+
+
+/* ft_vox-queue.c */
+
+struct queue_s {
+    size_t size;
+    struct
+    node_s *head,
+           *tail;
+};
+
+
+extern struct queue_s *ft_queue_create(void);
+
+extern int ft_queue_delete(struct queue_s *);
+
+extern int ft_queue_enqueue(struct queue_s *, struct node_s *);
+
+extern struct node_s *ft_queue_dequeue(struct queue_s *);
+
+
 /* ft_vox-state.c */
 
 struct state_s {
@@ -84,7 +161,7 @@ struct state_s {
         /* shader objects */
         struct
         shader_s *shader1, /* 'shader1' : voxel shader  */
-                 *shader2; /* 'shader2' : liquid shader */
+                 *shader2; /* 'shader2' : fluid shader */
 
         /* sampler atlases */
         struct
@@ -359,33 +436,21 @@ struct aabb_s {
 };
 
 
+/* ft_vox-ray.c */
+
+struct ray_s {
+    /* 'r_pos1' : ray's start position */
+    vec3 r_pos1;
+
+    /* 'r_pos2' : ray's end position */
+    vec3 r_pos2;
+};
+
+
+extern struct ray_s ft_ray_world(struct world_s *, vec3, vec3, float); 
+
+
 /* ft_vox-block.c */
-
-# define FT_BLOCK_SIZE ((ivec3) { .x = 16,\
-                                  .y = 16,\
-                                  .z = 16 } )
-
-enum face_e {
-    
-    FT_NORTH = 0,
-    FT_SOUTH = 1,
-    FT_WEST = 2,
-    FT_EAST = 3,
-    FT_DOWN = 4,
-    FT_TOP = 5,
-
-    /* ... */
-
-    FT_FACE_COUNT
-
-};
-
-
-struct block_face_s {
-    u64 v[4];
-    u16 i[6];
-};
-
 
 enum block_type_e {
 
@@ -393,7 +458,7 @@ enum block_type_e {
     
     FT_BLOCK_TYPE_TRANS = 0,
     FT_BLOCK_TYPE_SOLID = 1,
-    FT_BLOCK_TYPE_LIQUID = 2,
+    FT_BLOCK_TYPE_FLUID = 2,
 
     /* ... */
 
@@ -404,8 +469,6 @@ enum block_type_e {
 
 enum block_e {
     
-    FT_BLOCK_NULL = -1,
-
     FT_BLOCK_AIR = 0,
 
     FT_BLOCK_STONE,
@@ -447,26 +510,10 @@ extern ivec2 ft_block_texcoord(enum block_e, enum face_e);
 # define FT_CHUNK_SIZE ((ivec3) { .x = 16,\
                                   .y = 16,\
                                   .z = 16 } )
-#
-# define FT_CHUNK_2D_1D(bx, by) ((bx) + \
-                                 (by) * FT_CHUNK_SIZE.x)
-#
-# define FT_CHUNK_3D_1D(bx, by, bz) ((bx) + \
-                                     (by) * FT_CHUNK_SIZE.x + \
-                                     (bz) * FT_CHUNK_SIZE.x * FT_CHUNK_SIZE.y)
-#
-# define FT_CHUNK_1D_2D(i, bx, by) ((by) = ((i)) / (FT_CHUNK_SIZE.x),\
-                                    (bx) = ((i)) % (FT_CHUNK_SIZE.x))
-#
-# define FT_CHUNK_1D_3D(i, bx, by, bz) ((bz) = ((i)) / (FT_CHUNK_SIZE.x * FT_CHUNK_SIZE.y),\
-                                        (by) = ((i) / FT_CHUNK_SIZE.x) % (FT_CHUNK_SIZE.y),\
-                                        (bx) = ((i)) % (FT_CHUNK_SIZE.x))
 
 enum chunk_state_e {
 
-    FT_CHUNK_CREATE = 0,
-
-    FT_CHUNK_DELETE,
+    FT_CHUNK_CREATED = 0,
 
     FT_CHUNK_DATA_BAKE_SCHEDULE,
     FT_CHUNK_DATA_BAKE_FINISHED,
@@ -531,13 +578,13 @@ struct chunk_s {
     /* 'origin' : 'parent' position (in chunks) */
     ivec3 origin;
 
-    /* 'position' : 'parent' position (in blocks) */
-    ivec3 offset;
+    /* 'seed' : inherit seed value from 'parent' */
+    int seed;
 };
 
 /* basic func. */
 
-extern struct chunk_s *ft_chunk_create(struct world_s *, int, int, int);
+extern struct chunk_s *ft_chunk_create(struct world_s *, ivec3, int);
 
 extern int ft_chunk_delete(struct chunk_s *);
 
@@ -545,15 +592,13 @@ extern int ft_chunk_update(struct chunk_s *);
 
 extern int ft_chunk_render(struct chunk_s *, enum block_type_e);
 
-/* memory func. */
-
-extern int ft_chunk_alloc(struct chunk_s *);
-
 /* getters/setters func. */
 
-extern enum block_e ft_chunk_get(struct chunk_s *, int, int, int);
+extern enum block_e ft_chunk_get_block(struct chunk_s *, ivec3);
 
-extern int ft_chunk_set(struct chunk_s *, int, int, int, enum block_e);
+extern int ft_chunk_set_block(struct chunk_s *, ivec3, enum block_e);
+
+extern int ft_chunk_set_state(struct chunk_s *, enum chunk_state_e);
 
 /* pipeline func. */
 
@@ -562,6 +607,10 @@ extern int ft_chunk_data_bake(struct chunk_s *);
 extern int ft_chunk_mesh_bake(struct chunk_s *);
 
 extern int ft_chunk_mesh_upload(struct chunk_s *);
+
+/* utils. */
+
+extern int ft_chunk_block_in_bounds(ivec3);
 
 
 /* ft_vox-world.c */
@@ -573,14 +622,6 @@ extern int ft_chunk_mesh_upload(struct chunk_s *);
 # define FT_RENDER_DIAMETER ((ivec3) { .x = FT_RENDER_DISTANCE.x * 2 + 1,\
                                        .y = FT_RENDER_DISTANCE.y * 2 + 1,\
                                        .z = FT_RENDER_DISTANCE.z * 2 + 1 } )
-#
-# define FT_WORLD_3D_1D(cx, cy, cz) ((cx) + \
-                                     (cy) * FT_RENDER_DIAMETER.x + \
-                                     (cz) * FT_RENDER_DIAMETER.x * FT_RENDER_DIAMETER.y)
-#
-# define FT_WORLD_1D_3D(i, cx, cy, cz) ((cz) = ((i)) / (FT_RENDER_DIAMETER.x * FT_RENDER_DIAMETER.y),\
-                                        (cy) = ((i) / FT_RENDER_DIAMETER.x) % (FT_RENDER_DIAMETER.y),\
-                                        (cx) = ((i)) % (FT_RENDER_DIAMETER.x))
 
 struct world_s {
     /* 'ecs' : 'ecs_s' object */
@@ -595,18 +636,15 @@ struct world_s {
     struct
     chunk_s **chunks;
 
-    /* 'delete' : array of chunks to be deleted */
+    /* 'delete' : queue of chunks to be deleted */
     struct
-    chunk_s **delete;
+    queue_s *delete;
 
     /* 'order' : array of 'chunks' indices */
     int *order;
 
     /* 'center' : current world's center position (in chunks) */
     ivec3 center;
-
-    /* 'origin' : current world's origin position (in chunks) */
-    ivec3 origin;
 
     /* 'seed' : 32-bit seed of the world */
     u32 seed;
@@ -624,15 +662,29 @@ extern int ft_world_render(struct world_s *);
 
 /* getter/setter func. */
 
-extern struct chunk_s *ft_world_get(struct world_s *, int, int, int);
+extern enum block_e ft_world_get_block(struct world_s *, vec3);
 
-/* other func. */
+extern struct chunk_s *ft_world_get_chunk(struct world_s *, vec3);
 
-extern int ft_world_center(struct world_s *, const ivec3);
+extern struct chunk_s *ft_world_get_chunk_by_origin(struct world_s *, ivec3);
 
-extern int ft_world_flush_delete(struct world_s *);
+/* chunk func. */
 
-extern int ft_world_out_of_bounds(struct world_s *, int, int, int);
+extern int ft_world_chunk_center(struct world_s *, vec3);
+
+extern int ft_world_chunk_delete(struct world_s *);
+
+extern int ft_world_chunk_load(struct world_s *);
+
+/* block func. */
+
+extern int ft_world_block_place(struct world_s *, vec3, enum block_e);
+
+extern int ft_world_block_erase(struct world_s *, vec3);
+
+/* utils. */
+
+extern int ft_world_chunk_in_bounds(struct world_s *, struct chunk_s *);
 
 
 /* ft_vox-worldgen.c */
@@ -641,8 +693,8 @@ extern int ft_world_out_of_bounds(struct world_s *, int, int, int);
 #  define FT_UPSAMPLE_STEP 4
 # endif
 #
-# define FT_UPSAMPLE ((ivec2) { FT_CHUNK_SIZE.x / FT_UPSAMPLE_STEP + 1,\
-                                FT_CHUNK_SIZE.y / FT_UPSAMPLE_STEP + 1 } )
+# define FT_UPSAMPLE_SIZE ((ivec2) { FT_CHUNK_SIZE.x / FT_UPSAMPLE_STEP + 1,\
+                                     FT_CHUNK_SIZE.y / FT_UPSAMPLE_STEP + 1 } )
 
 struct worldgen_s {
     /* 'solid' : info. about solid block infill */
@@ -658,24 +710,21 @@ struct worldgen_s {
                   max_y;
     } solid;
 
-    /* 'liquid' : info. about liquid block infill */
+    /* 'fluid' : info. about fluid block infill */
     struct {
         /* 'infill' : main block infill */
         const enum 
         block_e infill;
-
-        /* 'max_y' : maximum Y-axis value (i.e. "sea level") */
-        const int max_y;
-    } liquid;
+    } fluid;
 
     /* 'generate' : algorithm used for chunk generation */
-    int (*generate) (struct world_s *, struct chunk_s *, struct worldgen_s *);
+    int (*generate) (struct chunk_s *, struct worldgen_s *);
 };
 
 extern struct worldgen_s FT_PRESET_OVERWORLD;
 
 
-extern int ft_worldgen_generate(struct world_s *, struct chunk_s *, const struct worldgen_s *);
+extern int ft_worldgen_generate(struct chunk_s *, const struct worldgen_s *);
 
 /* ... */
 
