@@ -232,7 +232,7 @@ extern struct chunk_s *ft_world_get_chunk(struct world_s *self, vec3 position) {
 
 extern struct chunk_s *ft_world_get_chunk_by_origin(struct world_s *self, ivec3 c_origin) {
     /* null-check */
-    if (!self)  { return (0); }
+    if (!self) { return (0); }
     
     /* bound-check */
     c_origin = alg_ivec3sub(c_origin, ft_world_origin(self));
@@ -243,8 +243,18 @@ extern struct chunk_s *ft_world_get_chunk_by_origin(struct world_s *self, ivec3 
         return (0);
     }
 
+    /* get 'chunk' */
+    struct
+    chunk_s *chunk = self->chunks[ft_chunk_index(c_origin)];
+    if (!chunk) { return (0); }
+
+    /* state-check */
+    if (ft_chunk_get_state(chunk) < FT_CHUNK_DATA_BAKE_FINISHED) {
+        return (0);
+    }
+
     /* success */
-    return (self->chunks[ft_chunk_index(c_origin)]);
+    return (chunk);
 }
 
 

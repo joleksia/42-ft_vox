@@ -1,11 +1,5 @@
 #include "ft_vox.h"
 
-/* static API */
-
-static int __ft_floordiv(int, int);
-
-static int __ft_floormod(int, int);
-
 /* public API */
 
 /* convert 3D in-chunk position 'b_idx' to 1D array index */
@@ -47,16 +41,21 @@ extern ivec3 ft_chunk_offset(struct chunk_s *chunk) {
 
 
 extern ivec3 ft_chunk_global_to_origin(vec3 pos) {
-    return (alg_ivec3(__ft_floordiv((int) floorf(pos.x), FT_CHUNK_SIZE.x),
-                      __ft_floordiv((int) floorf(pos.y), FT_CHUNK_SIZE.y),
-                      __ft_floordiv((int) floorf(pos.z), FT_CHUNK_SIZE.z)));
+    int x = alg_floor(pos.x) / FT_CHUNK_SIZE.x;
+    int y = alg_floor(pos.y) / FT_CHUNK_SIZE.y;
+    int z = alg_floor(pos.z) / FT_CHUNK_SIZE.z;
+    return (alg_ivec3(x, y, z));
 }
 
 
 extern ivec3 ft_chunk_global_to_block(vec3 pos) {
-    return (alg_ivec3(__ft_floormod((int) floorf(pos.x), FT_CHUNK_SIZE.x),
-                      __ft_floormod((int) floorf(pos.y), FT_CHUNK_SIZE.y),
-                      __ft_floormod((int) floorf(pos.z), FT_CHUNK_SIZE.z)));
+    int x = alg_floor(pos.x); x %= FT_CHUNK_SIZE.x;
+    int y = alg_floor(pos.y); y %= FT_CHUNK_SIZE.y;
+    int z = alg_floor(pos.z); z %= FT_CHUNK_SIZE.z;
+    if (x < 0) { x += FT_CHUNK_SIZE.x; }
+    if (y < 0) { y += FT_CHUNK_SIZE.y; }
+    if (z < 0) { z += FT_CHUNK_SIZE.z; }
+    return (alg_ivec3(x, y, z));
 }
 
 
@@ -107,17 +106,4 @@ extern void *ft_memdup(void *ptr, size_t siz) {
 
     /* return 'ptr' copied to 'newptr' */
     return (memcpy(newptr, ptr, siz));
-}
-
-/* static API (these are vibe-coded...) */
-
-static int __ft_floordiv(int a, int b) {
-    int q = a / b;
-    return (q - ((a % b != 0) && ((a < 0) != (b < 0))));
-}
-
-
-static int __ft_floormod(int a, int b) {
-    int m = a % b;
-    return (m < 0 ? m + b : m);
 }

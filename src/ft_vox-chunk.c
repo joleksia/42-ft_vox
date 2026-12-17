@@ -142,7 +142,10 @@ extern int ft_chunk_update(struct chunk_s *self) {
     thpool_s *pool = &self->parent->pool;
 
     /* 'delete' check */
-    if (self->atoms.delete) { return (1); }
+    if (self->atoms.delete) {
+        self->atoms.state = FT_CHUNK_DELETED;
+        return (1);
+    }
 
     /* 'state' check */
     switch (self->atoms.state) {
@@ -156,7 +159,7 @@ extern int ft_chunk_update(struct chunk_s *self) {
          * breaking, etc.
          *
          * Event is invoked by:
-         * - 'FT_CHUNK_CREATE'.
+         * - 'FT_CHUNK_CREATED'.
          * */
         case (FT_CHUNK_CREATED):
         case (FT_CHUNK_DATA_BAKE_SCHEDULE): {
@@ -273,43 +276,6 @@ extern int ft_chunk_render(struct chunk_s *self, enum block_type_e type) {
 }
 
 
-extern enum block_e ft_chunk_get_block(struct chunk_s *self, ivec3 b_pos) {
-    /* null-check */
-    if (!self) { return (FT_BLOCK_AIR); }
-
-    /* bound-check */
-    if ((u32) b_pos.x >= (u32) FT_CHUNK_SIZE.x ||
-        (u32) b_pos.y >= (u32) FT_CHUNK_SIZE.y ||
-        (u32) b_pos.z >= (u32) FT_CHUNK_SIZE.z
-    ) {
-        return (FT_BLOCK_AIR);
-    }
-
-    /* return block */
-    return (self->blocks[ft_block_index(b_pos)]);
-}
-
-
-extern int ft_chunk_set_block(struct chunk_s *self, ivec3 b_pos, enum block_e block) {
-    /* null-check */
-    if (!self) { return (0); }
-
-    /* bound-check */
-    if ((u32) b_pos.x >= (u32) FT_CHUNK_SIZE.x ||
-        (u32) b_pos.y >= (u32) FT_CHUNK_SIZE.y ||
-        (u32) b_pos.z >= (u32) FT_CHUNK_SIZE.z
-    ) {
-        return (0);
-    }
-
-    /* set 'block' */ 
-    self->blocks[ft_block_index(b_pos)] = block;
-
-    /* success */
-    return (1);
-}
-
-
 extern int ft_chunk_data_bake(struct chunk_s *self) {
     /* null-check */
     if (!self) { return (0); }
@@ -352,6 +318,116 @@ extern int ft_chunk_mesh_upload(struct chunk_s *self) {
 
     /* return 'status' */
     return (status);
+}
+
+
+extern enum block_e ft_chunk_get_block(struct chunk_s *self, ivec3 b_pos) {
+    /* null-check */
+    if (!self) { return (FT_BLOCK_AIR); }
+
+    /* get 'world' */
+    struct
+    world_s *world = self->parent;
+    if (!world) { return (0); }
+
+    /* get 'c_origin' */
+    ivec3 c_origin = ft_chunk_origin(self);
+
+    /* lower bound-check ('b_pos' to chunk's range, decrement 'c_origin') */
+    if (b_pos.x < 0) { b_pos.x += FT_CHUNK_SIZE.x; c_origin.x--; }
+    if (b_pos.y < 0) { b_pos.y += FT_CHUNK_SIZE.y; c_origin.y--; }
+    if (b_pos.z < 0) { b_pos.z += FT_CHUNK_SIZE.z; c_origin.z--; }
+
+    /* upper bound-check ('b_pos' to chunk's range, increment 'c_origin') */
+    if (b_pos.x >= FT_CHUNK_SIZE.x) { b_pos.x -= FT_CHUNK_SIZE.x; c_origin.x++; }
+    if (b_pos.y >= FT_CHUNK_SIZE.y) { b_pos.y -= FT_CHUNK_SIZE.y; c_origin.y++; }
+    if (b_pos.z >= FT_CHUNK_SIZE.z) { b_pos.z -= FT_CHUNK_SIZE.z; c_origin.z++; }
+
+    /* bound-check */
+    if (alg_ivec3ne(c_origin, ft_chunk_origin(self))) {
+        /* get new chunk */
+        self = ft_world_get_chunk_by_origin(world, c_origin);
+        if (!self) {
+            return (FT_BLOCK_AIR);
+        }
+    }
+
+    /* get 'block' */
+    enum
+    block_e block = self->blocks[ft_block_index(b_pos)];
+    if (block <  FT_BLOCK_AIR ||
+        block >= FT_BLOCK_COUNT
+    ) {
+        return (FT_BLOCK_AIR);
+    }
+
+    /* return block */
+    return (block);
+}
+
+
+extern enum chunk_state_e ft_chunk_get_state(struct chunk_s *self) {
+    /* null-check */
+    if (!self) { return (0); }
+
+    /* return 'state' */
+    return (self->atoms.state);
+}
+
+
+extern int ft_chunk_set_block(struct chunk_s *self, ivec3 b_pos, enum block_e block) {
+    /* null-check */
+    if (!self) { return (0); }
+
+    /* bound-check */
+    if ((u32) b_pos.x >= (u32) FT_CHUNK_SIZE.x ||
+        (u32) b_pos.y >= (u32) FT_CHUNK_SIZE.y ||
+        (u32) b_pos.z >= (u32) FT_CHUNK_SIZE.z
+    ) {
+        return (0);
+    }
+
+    /* 'block' check */
+    if (block <  FT_BLOCK_AIR ||
+        block >= FT_BLOCK_COUNT
+    ) {
+        return (0);
+    }
+
+    /* set 'block' */ 
+    self->blocks[ft_block_index(b_pos)] = block;
+
+    /* success */
+    return (1);
+}
+
+
+extern int ft_chunk_set_state(struct chunk_s *self, enum chunk_state_e state) {
+    /* null-check */
+    if (!self) { return (0); }
+
+    /* state-check */
+    switch (state) {
+        /* read-write 'state's */
+        case (FT_CHUNK_DATA_BAKE_SCHEDULE):
+        case (FT_CHUNK_DATA_BAKE_FINISHED):
+        case (FT_CHUNK_MESH_BAKE_SCHEDULE):
+        case (FT_CHUNK_MESH_BAKE_FINISHED):
+        case (FT_CHUNK_MESH_UPLOAD_SCHEDULE):
+        case (FT_CHUNK_MESH_UPLOAD_FINISHED): {
+            /* wait for 'self' to release */
+            while (self->atoms.refer > 0);
+
+            /* set 'state' */
+            self->atoms.state = state;
+        } break;
+
+        /* read-only and/or invalid */
+        default: { return (0); } break;
+    }
+
+    /* success */
+    return (1);
 }
 
 /* static API */

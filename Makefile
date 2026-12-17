@@ -9,7 +9,7 @@ MK_ROOT	= $(dir $(realpath $(firstword $(MAKEFILE_LIST))))
 CC = cc
 
 # compiler flags
-CFLAGS = -Wall -Wextra -Werror -ggdb3 -O3
+CFLAGS = -Wall -Wextra -Werror -ggdb3 -O0
 
 # linker files
 LFLAGS = -l:libSDL2.so 		\

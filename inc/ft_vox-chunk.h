@@ -7,7 +7,8 @@
 
 enum chunk_state_e {
 
-    FT_CHUNK_CREATED = 0,
+    FT_CHUNK_CREATED = 0, /* read-only */
+    FT_CHUNK_DELETED,     /* read-only */
 
     FT_CHUNK_DATA_BAKE_SCHEDULE,
     FT_CHUNK_DATA_BAKE_FINISHED,
@@ -94,6 +95,8 @@ extern int ft_chunk_mesh_upload(struct chunk_s *);
 
 
 extern enum block_e ft_chunk_get_block(struct chunk_s *, ivec3);
+
+extern enum chunk_state_e ft_chunk_get_state(struct chunk_s *);
 
 extern int ft_chunk_set_block(struct chunk_s *, ivec3, enum block_e);
 
