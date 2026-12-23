@@ -4,19 +4,23 @@
 #
 #if !defined (_ft_vox_ray_h_)
 # define _ft_vox_ray_h_ 1
+#
+# include "ft_vox.h"
 
 struct ray_s {
-    /* 'r_pos1' : ray's start position */
-    vec3 r_pos1;
-
-    /* 'r_pos2' : ray's end position */
-    vec3 r_pos2;
-
-    /* 'hit' : block's hit boolean */
-    int r_hit;
+    /* inputs... */
+    vec3 origin;
+    vec3 rotation;
+    float distance;
+    
+    /* output... */
+    vec3 target;
+    vec3 normal;
 };
 
 
-extern struct ray_s ft_ray_world(struct world_s *, vec3, vec3, float); 
+extern struct ray_s ft_ray_create(vec3, vec3, float);
+
+extern struct ray_s ft_ray_block(struct ray_s, void *, int (*) (void *, vec3)); 
 
 #endif /* _ft_vox_ray_h_ */

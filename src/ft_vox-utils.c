@@ -41,20 +41,35 @@ extern ivec3 ft_chunk_offset(struct chunk_s *chunk) {
 
 
 extern ivec3 ft_chunk_global_to_origin(vec3 pos) {
-    int x = alg_floor(pos.x) / FT_CHUNK_SIZE.x;
-    int y = alg_floor(pos.y) / FT_CHUNK_SIZE.y;
-    int z = alg_floor(pos.z) / FT_CHUNK_SIZE.z;
+    int x  = alg_floor(pos.x);
+    if (x < 0.0) { x -= FT_CHUNK_SIZE.x - 1; }
+        x /= FT_CHUNK_SIZE.x;
+
+    int y  = alg_floor(pos.y);
+    if (y < 0.0) { y -= FT_CHUNK_SIZE.y - 1; }
+        y /= FT_CHUNK_SIZE.y;
+
+    int z  = alg_floor(pos.z);
+    if (z < 0.0) { z -= FT_CHUNK_SIZE.z - 1; }
+        z /= FT_CHUNK_SIZE.z;
+
     return (alg_ivec3(x, y, z));
 }
 
 
 extern ivec3 ft_chunk_global_to_block(vec3 pos) {
-    int x = alg_floor(pos.x); x %= FT_CHUNK_SIZE.x;
-    int y = alg_floor(pos.y); y %= FT_CHUNK_SIZE.y;
-    int z = alg_floor(pos.z); z %= FT_CHUNK_SIZE.z;
+    int x  = alg_floor(pos.x);
+        x %= FT_CHUNK_SIZE.x;
     if (x < 0) { x += FT_CHUNK_SIZE.x; }
+
+    int y  = alg_floor(pos.y);
+        y %= FT_CHUNK_SIZE.y;
     if (y < 0) { y += FT_CHUNK_SIZE.y; }
+
+    int z  = alg_floor(pos.z);
+        z %= FT_CHUNK_SIZE.z;
     if (z < 0) { z += FT_CHUNK_SIZE.z; }
+
     return (alg_ivec3(x, y, z));
 }
 

@@ -214,7 +214,6 @@ extern enum block_e ft_world_get_block(struct world_s *self, vec3 position) {
 
     /* get 'block's position */
     ivec3 b_pos = ft_chunk_global_to_block(position);
-          b_pos = alg_ivec3sub(b_pos, chunk->origin);
 
     /* get 'block' */
     return (ft_chunk_get_block(chunk, b_pos));
@@ -263,9 +262,7 @@ extern int ft_world_chunk_center(struct world_s *self, vec3 position) {
     if (!self) { return (0); }
 
     /* new 'center' chunk */
-    ivec3 center = alg_ivec3div(alg_ivec3(position.x,
-                                          position.y,
-                                          position.z), FT_CHUNK_SIZE);
+    ivec3 center = ft_chunk_global_to_origin(position);
 
     /* check if 'center' changed */
     if (alg_ivec3eq(center, self->center)) { return (1); }

@@ -150,17 +150,6 @@ extern int ft_chunk_update(struct chunk_s *self) {
     /* 'state' check */
     switch (self->atoms.state) {
 
-        /* STEP: no.1.: "Data baking"
-         *
-         * This steps generate the array of 'blocks' on the RAM.
-         *
-         * This array is an actual representation of the chunk used
-         * to interact with the player, i.e. collision checks, placing,
-         * breaking, etc.
-         *
-         * Event is invoked by:
-         * - 'FT_CHUNK_CREATED'.
-         * */
         case (FT_CHUNK_CREATED):
         case (FT_CHUNK_DATA_BAKE_SCHEDULE): {
             
@@ -176,20 +165,6 @@ extern int ft_chunk_update(struct chunk_s *self) {
 
         } break;
 
-        /* STEP: no.2.: "Mesh baking"
-         *
-         * This steps generates two vectors:
-         * - vector of 'vertices',
-         * - vector of 'indices'.
-         *
-         * Those vectors are then sent to the GPU to render an actual mesh.
-         * Which means, 'vertices' and 'indices' baked by this step
-         * represent 'blocks' desired shape.
-         *
-         * Event is invoked by:
-         * - 'FT_CHUNK_DATA_BAKE_FINISHED',
-         * - 'FT_CHUNK_MESH_BAKE_SCHEDULE'.
-         * */
         case (FT_CHUNK_DATA_BAKE_FINISHED):
         case (FT_CHUNK_MESH_BAKE_SCHEDULE): {
         
@@ -205,15 +180,7 @@ extern int ft_chunk_update(struct chunk_s *self) {
 
         } break;
 
-        /* STEP: no.3.: "Mesh upload"
-         *
-         * Main-thread CPU-to-GPU upload of the 'mesh'.
-         * 'mesh' is sent to vRAM and then displayed on the screen.
-         *
-         * Event is invoked by:
-         * - 'FT_CHUNK_MESH_BAKE_FINISHED'.
-         * */
-        case (FT_CHUNK_MESH_BAKE_FINISHED):
+        case (FT_CHUNK_MESH_BAKE_FINISHED): 
         case (FT_CHUNK_MESH_UPLOAD_SCHEDULE): {
             
             /* schedule 'mesh_upload' */
@@ -597,16 +564,11 @@ static int __ft_cube_face(enum block_e block, struct chunk_s *chunk, enum face_e
                 s2i = ft_chunk_get_block(chunk, alg_ivec3(position.x + s2o[0], position.y + s2o[1], position.z + s2o[2])),
                 c1i = ft_chunk_get_block(chunk, alg_ivec3(position.x + c1o[0], position.y + c1o[1], position.z + c1o[2]));
 
-        struct
-        block_s s1 = BLOCKS[s1i],
-                s2 = BLOCKS[s2i],
-                c1 = BLOCKS[c1i];
-
         /* get 'ambient'... */
         u8 a = 0;
-        __ft_vertex_ambient(s1.type == FT_BLOCK_TYPE_SOLID,
-                            s2.type == FT_BLOCK_TYPE_SOLID,
-                            c1.type == FT_BLOCK_TYPE_SOLID, &a);
+        __ft_vertex_ambient(s1i > FT_BLOCK_AIR,
+                            s2i > FT_BLOCK_AIR,
+                            c1i > FT_BLOCK_AIR, &a);
         
         /* get 'vertex'... */
         p = alg_ivec3add(p, position);

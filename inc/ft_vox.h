@@ -7,6 +7,7 @@
 #
 # define _GNU_SOURCE
 # include <time.h>
+# include <math.h>
 # include <stdio.h>
 # include <stddef.h>
 # include <stdint.h>
@@ -14,19 +15,20 @@
 # include <stdarg.h>
 # include <stdatomic.h>
 #
-# include "glld.h"
-# include "perlin.h"
-# include "thpool.h"
-# include "algebra.h"
-# include "stb_image.h"
-#
 # include <SDL2/SDL.h>
 # include <SDL2/SDL_video.h>
 # include <SDL2/SDL_mutex.h>
 # include <SDL2/SDL_thread.h>
 # include <SDL2/SDL_events.h>
 #
-# include "ft_vox-typedef.h"
+# include "stb/stb_image.h"
+#
+# include "glld/glld.h"
+# include "noise/perlin.h"
+# include "thpool/thpool.h"
+# include "algebra/algebra.h"
+#
+# include "ft_vox-fwd.h"
 #
 # include "ft_vox-state.h"
 # include "ft_vox-utils.h"

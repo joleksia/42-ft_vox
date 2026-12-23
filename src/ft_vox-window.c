@@ -87,18 +87,21 @@ extern int ft_window_poll_events(struct window_s *self) {
   
     struct
     time_s *time = STATE.time;
-    if (!time) { return (0); }
-    ft_time_sync(STATE.time);
+    if (time) {
+        ft_time_sync(STATE.time);
+    }
    
     struct
     keyboard_s *keyboard = STATE.input.keyboard;
-    if (!keyboard) { return (0); }
-    ft_keyboard_sync(STATE.input.keyboard);
+    if (keyboard) {
+        ft_keyboard_sync(STATE.input.keyboard);
+    }
     
     struct
     mouse_s *mouse = STATE.input.mouse;
-    if (!mouse) { return (0); }
-    ft_mouse_sync(STATE.input.mouse);
+    if (mouse) {
+        ft_mouse_sync(STATE.input.mouse);
+    }
 
     /* poll events */
     SDL_Event event = { 0 };
@@ -107,6 +110,7 @@ extern int ft_window_poll_events(struct window_s *self) {
             case (SDL_QUIT): { self->flags.close = 1; } break;
 
             case (SDL_MOUSEMOTION): {
+                if (!mouse) { break; }
                 mouse->position.previous = mouse->position.current;
                 mouse->position.current = alg_vec2(event.motion.x,
                                                    event.motion.y);
@@ -120,12 +124,14 @@ extern int ft_window_poll_events(struct window_s *self) {
 
             case (SDL_MOUSEBUTTONUP):
             case (SDL_MOUSEBUTTONDOWN): {
+                if (!mouse) { break; }
                 u8 button = event.button.button;
                 mouse->input.current[button] = event.button.state;
             } break;
 
             case (SDL_KEYUP):
             case (SDL_KEYDOWN): {
+                if (!keyboard) { break; }
                 SDL_Scancode code = event.key.keysym.scancode;
                 keyboard->current[code] = event.key.state;
             } break;

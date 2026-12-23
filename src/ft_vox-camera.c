@@ -61,10 +61,10 @@ extern vec3 ft_camera_rotate(struct camera_s *self, struct mouse_s *mouse, f32 v
     self->direction.y = alg_clamp(self->direction.y, -89.9, 89.9);
 
     /* apply 'direction' to 'rotation' */
-    double sp = sin(alg_deg2rad(self->direction.y)),
-           cp = cos(alg_deg2rad(self->direction.y)),
-           sy = sin(alg_deg2rad(self->direction.z)),
-           cy = cos(alg_deg2rad(self->direction.z));
+    double sp = sin(alg_rad(self->direction.y)),
+           cp = cos(alg_rad(self->direction.y)),
+           sy = sin(alg_rad(self->direction.z)),
+           cy = cos(alg_rad(self->direction.z));
     vec3 rotation = alg_vec3(cy * cp, sp, sy * cp);
 
     /* success */

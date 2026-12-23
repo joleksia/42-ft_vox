@@ -172,7 +172,7 @@ extern int ft_player_render(struct entity_s *entity) {
 
     /* get 'camera's matrices */
 
-    f64 fieldOfView = alg_deg2rad(camera->fieldOfView);
+    f64 fieldOfView = alg_rad(camera->fieldOfView);
     f64 aspectRatio = (f64) window->size.x /
                       (f64) window->size.y;
     STATE.gfx.matrix_p = alg_persp(fieldOfView,
@@ -274,10 +274,10 @@ static int __ft_player_rotate(struct player_s *player, struct mouse_s *mouse, f3
     player->euler_angles.y = alg_clamp(player->euler_angles.y, -89.9, 89.9);
 
     /* apply 'euler_angles' to 'rotation' */
-    double sp = sin(alg_deg2rad(player->euler_angles.y)),
-           cp = cos(alg_deg2rad(player->euler_angles.y)),
-           sy = sin(alg_deg2rad(player->euler_angles.z)),
-           cy = cos(alg_deg2rad(player->euler_angles.z));
+    double sp = sin(alg_rad(player->euler_angles.y)),
+           cp = cos(alg_rad(player->euler_angles.y)),
+           sy = sin(alg_rad(player->euler_angles.z)),
+           cy = cos(alg_rad(player->euler_angles.z));
     player->rotation = alg_vec3(cy * cp, sp, sy * cp);
     player->rotation = alg_vec3norm(player->rotation);
 
@@ -296,19 +296,18 @@ static int __ft_player_raycast(struct player_s *player, struct mouse_s *mouse) {
     world_s *world = player->parent->parent->parent;
     if (!world) { return (0); }
 
-    /* case : 'left' mouse button pressed */
-    if (mouse->input.current[1] && !mouse->input.previous[1]) {
-        /* shoot 'ray' */
-        struct
-        ray_s ray = ft_ray_world(world, player->position,
-                                        player->rotation, 3.0);
-        if (ray.r_hit) {
-            ft_world_block_erase(world, ray.r_pos2);
-        }
-    }
+    /* create 'ray' */
+    struct
+    ray_s ray = ft_ray_create(player->position,
+                              player->rotation,
+                              3.0);
 
-    /* case : 'right' mouse button pressed */
-    if (mouse->input.current[3] && !mouse->input.previous[3]) {    
+    /* shoot ray */
+    ray = ft_ray_block(ray, world, (int (*) (void *, vec3)) ft_world_get_block);
+
+    /* case : erase block */
+    if (mouse->input.current[1] && !mouse->input.previous[1]) {
+        ft_world_block_erase(world, ray.target);
     }
 
     /* success */

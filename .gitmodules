@@ -1,13 +1,13 @@
 [submodule "algebra.h"]
-	path = algebra.h
+	path = algebra
 	url = https://github.com/joleksia/algebra.h
 	branch = master
 [submodule "glld.h"]
-	path = glld.h
+	path = glld
 	url = https://github.com/joleksia/glld.h
 	branch = master
 [submodule "noise.h"]
-	path = noise.h
+	path = noise
 	url = https://github.com/joleksia/noise.h
 	branch = master
 [submodule "stb"]
@@ -15,5 +15,5 @@
 	url = https://github.com/nothings/stb.git
 	branch = master
 [submodule "thpool.h"]
-	path = thpool.h
+	path = thpool
 	url = https://github.com/joleksia/thpool.h.git

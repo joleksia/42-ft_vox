@@ -19,12 +19,8 @@ LFLAGS = -l:libSDL2.so 		\
 LDFLAGS = # ...
 
 # include directories
-IFLAGS = -I $(MK_ROOT)glld.h	\
-		 -I $(MK_ROOT)algebra.h	\
-		 -I $(MK_ROOT)noise.h	\
-		 -I $(MK_ROOT)thpool.h	\
-		 -I $(MK_ROOT)stb		\
-		 -I $(MK_ROOT)inc		\
+IFLAGS = -I $(MK_ROOT) 		\
+		 -I $(MK_ROOT)inc	\
 
 # preprocessor definitions
 DFLAGS = # ... 
