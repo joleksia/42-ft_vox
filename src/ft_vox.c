@@ -28,6 +28,8 @@ static int __ft_player_rotate(struct player_s *, struct mouse_s *, f32);
 
 static int __ft_player_raycast(struct player_s *, struct mouse_s *);
 
+static int __ft_player_ray_block(void *, vec3);
+
 /* public API */
 
 extern struct entity_s *ft_player_create(struct ecs_s *parent) {
@@ -303,11 +305,41 @@ static int __ft_player_raycast(struct player_s *player, struct mouse_s *mouse) {
                               3.0);
 
     /* shoot ray */
-    ray = ft_ray_block(ray, world, (int (*) (void *, vec3)) ft_world_get_block);
+    ray = ft_ray_block(ray, world, __ft_player_ray_block);
 
     /* case : erase block */
     if (mouse->input.current[1] && !mouse->input.previous[1]) {
         ft_world_block_erase(world, ray.target);
+    }
+
+    /* success */
+    return (1);
+}
+
+
+static int __ft_player_ray_block(void *args, vec3 pos) {
+    /* get 'world' */
+    struct
+    world_s *world = (struct world_s *) args;
+    if (!world) { return (0); }
+
+    /* get 'block' at 'pos' */
+    enum
+    block_e id = ft_world_get_block(world, pos);
+    if (id <  FT_BLOCK_AIR)   { return (0); }
+    if (id >= FT_BLOCK_COUNT) { return (0); }
+
+    struct
+    block_s block = BLOCKS[id];
+
+    /* check 'block's 'id' */
+    if (block.id == FT_BLOCK_AIR) { return (0); }
+
+    /* check 'block's 'type' */
+    if (block.type != FT_BLOCK_TYPE_SOLID &&
+        block.type != FT_BLOCK_TYPE_TRANS
+    ) {
+        return (0);
     }
 
     /* success */
