@@ -38,6 +38,7 @@ SRCS = $(MK_ROOT)src/deps.c				\
 	   $(MK_ROOT)src/ft_vox-shader.c	\
 	   $(MK_ROOT)src/ft_vox-sampler.c	\
 	   $(MK_ROOT)src/ft_vox-entity.c	\
+	   $(MK_ROOT)src/ft_vox-player.c	\
 	   $(MK_ROOT)src/ft_vox-ray.c		\
 	   $(MK_ROOT)src/ft_vox-chunk.c		\
 	   $(MK_ROOT)src/ft_vox-world.c		\

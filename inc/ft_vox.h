@@ -40,8 +40,9 @@
 # include "ft_vox-shader.h"
 # include "ft_vox-sampler.h"
 #
-# include "ft_vox-entity.h"
 # include "ft_vox-camera.h"
+# include "ft_vox-entity.h"
+# include "ft_vox-player.h"
 #
 # include "ft_vox-ray.h"
 # include "ft_vox-block.h"
